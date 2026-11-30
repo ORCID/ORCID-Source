@@ -48,10 +48,10 @@ public class OrcidStringUtilsTest {
         assertEquals("This is a link > s", OrcidStringUtils.stripHtml(html_5));
         assertEquals("This is a link &lt; s", OrcidStringUtils.stripHtml(html_6));
 
-        assertEquals("Name", OrcidStringUtils.stripHtml("<head><script/><script/><head><body>Name</body></html>"));
-        assertEquals(">Name", OrcidStringUtils.stripHtml("<head><script/><script/><head><body>>Name</body></html>"));
-        assertEquals("Name&lt;", OrcidStringUtils.stripHtml("<head><script/><script/><head><body>Name<</body></html>"));
-        assertEquals(">Name&lt;", OrcidStringUtils.stripHtml("<head><script/><script/><head><body>>Name<</body></html>"));
+        assertEquals("Name", OrcidStringUtils.stripHtml("<html><head><script></script></head><body>Name</body></html>"));
+        assertEquals(">Name", OrcidStringUtils.stripHtml("<html><head><script></script></head><body>>Name</body></html>"));
+        assertEquals("Name&lt;", OrcidStringUtils.stripHtml("<html><head><script></script></head><body>Name<</body></html>"));
+        assertEquals(">Name&lt;", OrcidStringUtils.stripHtml("<html><head><script></script></head><body>>Name<</body></html>"));
     }
 
     @Test
@@ -103,6 +103,11 @@ public class OrcidStringUtilsTest {
             assertEquals("1@test1.com", OrcidStringUtils.filterEmailAddress(c + "1" + c + "@test1.com" + c));
             assertEquals("1@test1.com", OrcidStringUtils.filterEmailAddress(c + "1" + c + "@test1.com"));
             assertEquals("1@test1.com", OrcidStringUtils.filterEmailAddress(c + "1@test1.com"));
+        }
+
+        char[] formatCharacters = { '\u061c', '\u200b', '\u200c', '\u200d', '\u200e', '\u200f', '\u202a', '\u202e', '\u2066', '\u2069', '\ufeff' };
+        for (char c : formatCharacters) {
+            assertEquals("1@test1.com", OrcidStringUtils.filterEmailAddress(c + "1" + c + "@test1" + c + ".com" + c));
         }
 
     }

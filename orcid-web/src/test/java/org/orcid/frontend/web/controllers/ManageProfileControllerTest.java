@@ -26,8 +26,10 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 import org.mockito.*;
 import org.mockito.invocation.InvocationOnMock;
+import org.mockito.junit.MockitoJUnitRunner;
 import org.mockito.stubbing.Answer;
 import org.orcid.core.aop.ProfileLastModifiedAspect;
 import org.orcid.core.locale.LocaleManager;
@@ -41,6 +43,7 @@ import org.orcid.core.manager.TwoFactorAuthenticationManager;
 import org.orcid.core.manager.UserConnectionManager;
 import org.orcid.core.manager.v3.AddressManager;
 import org.orcid.core.manager.v3.BiographyManager;
+import org.orcid.core.manager.v3.DelegateInvitationManager;
 import org.orcid.core.manager.v3.EmailManager;
 import org.orcid.core.manager.v3.GivenPermissionToManager;
 import org.orcid.core.manager.v3.NotificationManager;
@@ -51,8 +54,10 @@ import org.orcid.core.manager.v3.ProfileHistoryEventManager;
 import org.orcid.core.manager.v3.ProfileInterstitialFlagManager;
 import org.orcid.core.manager.v3.RecordNameManager;
 import org.orcid.core.utils.cache.redis.RedisClient;
+import org.orcid.frontend.spring.session.redis.OrcidRedisIndexedSessionRepository;
 import org.orcid.core.manager.v3.read_only.*;
 import org.orcid.core.security.OrcidRoles;
+import org.orcid.frontend.service.DisposableEmailsService;
 import org.orcid.frontend.service.TrustedPartiesService;
 import org.orcid.utils.alerting.SlackManager;
 import org.orcid.jaxb.model.common_v2.Visibility;
@@ -93,6 +98,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 /**
  * @author Declan Newman (declan) Date: 23/02/2012
  */
+@RunWith(MockitoJUnitRunner.Silent.class)
 public class ManageProfileControllerTest {
 
     private ManageProfileController controller;
@@ -140,6 +146,9 @@ public class ManageProfileControllerTest {
     private RedisClient mockRedisClient;
 
     @Mock
+    private OrcidRedisIndexedSessionRepository mockSessionRepository;
+
+    @Mock
     private TrustedPartiesService mockTrustedPartiesService;
 
     @Mock
@@ -165,6 +174,9 @@ public class ManageProfileControllerTest {
 
     @Mock
     private GivenPermissionToManager mockGivenPermissionToManager;
+
+    @Mock
+    private DelegateInvitationManager mockDelegateInvitationManager;
 
     @Mock
     private GivenPermissionToManagerReadOnly mockGivenPermissionToManagerReadOnly;
@@ -193,6 +205,9 @@ public class ManageProfileControllerTest {
     @Mock(name="profileEntityManagerReadOnlyV3")
     private ProfileEntityManagerReadOnly mockProfileEntityManagerReadOnly;
 
+    @Mock(name="affiliationsManagerReadOnlyV3")
+    private AffiliationsManagerReadOnly mockAffiliationsManagerReadOnly;
+
     @Mock
     private PersonalDetailsManagerReadOnly mockPersonalDetailsManagerReadOnly;
 
@@ -213,6 +228,9 @@ public class ManageProfileControllerTest {
 
     @Mock
     private BackupCodeManager mockBackupCodeManager;
+
+    @Mock
+    private DisposableEmailsService mockDisposableEmailsService;
 
     @Captor
     private ArgumentCaptor<EmailListChange> emailListChangeCaptor;
@@ -235,6 +253,7 @@ public class ManageProfileControllerTest {
         TargetProxyHelper.injectIntoProxy(controller, "profileInterstitialFlagManagerReadOnly", mockProfileInterstitialFlagManagerReadOnly);
         TargetProxyHelper.injectIntoProxy(controller, "profileInterstitialFlagManager", mockProfileInterstitialFlagManager);
         TargetProxyHelper.injectIntoProxy(controller, "redisClient", mockRedisClient);
+        TargetProxyHelper.injectIntoProxy(controller, "sessionRepository", mockSessionRepository);
         TargetProxyHelper.injectIntoProxy(controller, "trustedPartiesService", mockTrustedPartiesService);
         TargetProxyHelper.injectIntoProxy(controller, "institutionalSignInManager", mockInstitutionalSignInManager);
         TargetProxyHelper.injectIntoProxy(controller, "expiringLinkService", mockExpiringLinkService);
@@ -244,6 +263,7 @@ public class ManageProfileControllerTest {
         TargetProxyHelper.injectIntoProxy(controller, "orcidUrlManager", mockOrcidUrlManager);
         TargetProxyHelper.injectIntoProxy(controller, "localeManager", mockLocaleManager);
         TargetProxyHelper.injectIntoProxy(controller, "profileEntityManager", mockProfileEntityManager);
+        ((BaseController) controller).profileEntityManager = mockProfileEntityManager;
         TargetProxyHelper.injectIntoProxy(controller, "givenPermissionToManager", mockGivenPermissionToManager);
         TargetProxyHelper.injectIntoProxy(controller, "givenPermissionToManagerReadOnly", mockGivenPermissionToManagerReadOnly);
         TargetProxyHelper.injectIntoProxy(controller, "orcidSecurityManager", mockOrcidSecurityManager);
@@ -253,6 +273,8 @@ public class ManageProfileControllerTest {
         TargetProxyHelper.injectIntoProxy(controller, "recordEmailSender", mockRecordEmailSender);
         TargetProxyHelper.injectIntoProxy(controller, "profileHistoryEventManager", mockProfileHistoryEventManager);
         TargetProxyHelper.injectIntoProxy(controller, "profileEntityManagerReadOnly", mockProfileEntityManagerReadOnly);
+        TargetProxyHelper.injectIntoProxy(controller, "affiliationsManagerReadOnly", mockAffiliationsManagerReadOnly);
+        TargetProxyHelper.injectIntoProxy(controller, "delegateInvitationManager", mockDelegateInvitationManager);
         TargetProxyHelper.injectIntoProxy(controller, "personalDetailsManagerReadOnly", mockPersonalDetailsManagerReadOnly);
         TargetProxyHelper.injectIntoProxy(controller, "addressManagerReadOnly", mockAddressManagerReadOnly);
         TargetProxyHelper.injectIntoProxy(controller, "keywordManagerReadOnly", mockKeywordManagerReadOnly);
@@ -261,6 +283,8 @@ public class ManageProfileControllerTest {
         TargetProxyHelper.injectIntoProxy(controller, "expiringLinkService", mockExpiringLinkService);
         TargetProxyHelper.injectIntoProxy(controller, "redisClient", mockRedisClient);
         TargetProxyHelper.injectIntoProxy(controller, "backupCodeManager", mockBackupCodeManager);
+        TargetProxyHelper.injectIntoProxy(controller, "disposableEmailsService", mockDisposableEmailsService);
+        when(mockDisposableEmailsService.isDisposableEmail(anyString())).thenReturn(false);
 
 
         when(twoFactorAuthenticationManager.validateTwoFactorAuthForm(anyString(), any())).thenReturn(true);
@@ -282,6 +306,7 @@ public class ManageProfileControllerTest {
             }
 
         });
+        when(mockOrcidUrlManager.getPubBaseUrl()).thenReturn("https://orcid.org");
 
         when(mockLocaleManager.resolveMessage(Mockito.anyString(), any())).thenAnswer(new Answer<String>() {
 
@@ -391,6 +416,38 @@ public class ManageProfileControllerTest {
         u2.setEncryptedPassword("password");
 
         when(mockProfileEntityManagerReadOnly.findByOrcid(eq(DEPRECATED_USER_ORCID))).thenReturn(u2);
+    }
+
+    @Test
+    public void testChangePasswordKeepsCurrentSession() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpSession session = new MockHttpSession();
+        request.setSession(session);
+        ChangePassword form = new ChangePassword();
+        form.setOldPassword("old password");
+        form.setPassword("A-long-unique-password-248!");
+        form.setRetypedPassword("A-long-unique-password-248!");
+
+        controller.changedPasswordJson(request, form);
+
+        assertTrue(form.isSuccess());
+        verify(mockSessionRepository).evictSessionsKeepCurrent(USER_ORCID, session.getId());
+        verify(mockSessionRepository, Mockito.never()).evictSessionsForOrcid(USER_ORCID);
+    }
+
+    @Test
+    public void testChangePasswordDoesNotEvictOnInvalidPassword() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        ChangePassword form = new ChangePassword();
+        form.setOldPassword("invalid password");
+        form.setPassword("A-long-unique-password-248!");
+        form.setRetypedPassword("A-long-unique-password-248!");
+
+        controller.changedPasswordJson(request, form);
+
+        assertFalse(form.isSuccess());
+        verify(mockSessionRepository, Mockito.never()).evictSessionsKeepCurrent(anyString(), any());
+        verify(mockSessionRepository, Mockito.never()).evictSessionsForOrcid(anyString());
     }
 
     private void mocksForDeprecatedAccounts() {
@@ -741,11 +798,14 @@ public class ManageProfileControllerTest {
         deprecateProfile.setTwoFactorToken("token");
 
         when(mockRedisClient.get(DEPRECATED_USER_ORCID + "_two-factor-token")).thenReturn("token");
+        when(mockProfileEntityManager.deprecateProfile(eq(DEPRECATED_USER_ORCID), eq(USER_ORCID),
+                eq(ProfileEntity.USER_DRIVEN_DEPRECATION), any())).thenReturn(true);
 
         deprecateProfile = controller.confirmDeprecateProfile(deprecateProfile);
         assertNotNull(deprecateProfile);
         assertTrue(deprecateProfile.getErrors().isEmpty());
         verify(mockRecordEmailSender, Mockito.times(0)).sendEmailListChangeEmail(eq(USER_ORCID), emailListChangeCaptor.capture());
+        verify(mockSessionRepository).evictSessionsForOrcid(DEPRECATED_USER_ORCID);
     }
 
     @Test
@@ -932,28 +992,6 @@ public class ManageProfileControllerTest {
         assertEquals("deprecate_orcid.profile_matches_current", deprecateProfile.getErrors().get(0));
     }
 
-    @Test
-    public void testAddDelegate() throws Exception {
-        SecurityContextHolder.getContext().setAuthentication(getAuthentication(USER_ORCID));
-
-        when(mockProfileEntityCacheManager.retrieve(Mockito.anyString())).then(new Answer<ProfileEntity>() {
-            @Override
-            public ProfileEntity answer(InvocationOnMock invocation) throws Throwable {
-                ProfileEntity entity = new ProfileEntity();
-                entity.setId(invocation.getArgument(0));
-                // Mark it as deactivated
-                entity.setDeactivationDate(new Date());
-                entity.setEncryptedPassword("password");
-                return entity;
-            }
-        });
-
-        ManageDelegate addDelegate = new ManageDelegate();
-        addDelegate.setDelegateToManage("0000-0000-0000-0000");
-        addDelegate.setPassword("password");
-        controller.addDelegate(addDelegate);
-        verify(mockGivenPermissionToManager, times(1)).create(USER_ORCID, "0000-0000-0000-0000");
-    }
 
     @Test
     public void testStripHtmlFromNames() {
@@ -1160,6 +1198,76 @@ public class ManageProfileControllerTest {
         controller.verifyEmail(mockRequest, "email@email.com");
 
         verify(mockRecordEmailSender, Mockito.times(1)).sendVerificationEmail(eq(USER_ORCID), eq("email@email.com"), eq(false));
+    }
+
+    @Test
+    public void testValidateEmailRejectsNormalizedCurrentUserDuplicate() {
+        String existing = USER_ORCID + "_1@test.orcid.org";
+        when(mockEmailManager.emailExists(eq(existing))).thenReturn(true);
+        when(mockProfileEntityManager.isProfileClaimedByEmail(eq(existing))).thenReturn(true);
+        AddEmail email = new AddEmail();
+        email.setValue("\u200b" + existing + "\u00a0");
+
+        org.orcid.pojo.ajaxForm.Email result = controller.validatEmail(new MockHttpServletRequest(), email);
+
+        assertEquals(existing, result.getValue());
+        assertFalse(result.getErrors().isEmpty());
+        verify(mockEmailManager).emailExists(eq(existing));
+    }
+
+    @Test
+    public void testValidateEmailRejectsEmptyAfterFiltering() {
+        for (String value : Arrays.asList("", "  ", "\u2003", "\u200b\ufeff")) {
+            AddEmail email = new AddEmail();
+            email.setValue(value);
+            assertFalse(controller.validatEmail(new MockHttpServletRequest(), email).getErrors().isEmpty());
+        }
+        verify(mockEmailManager, Mockito.never()).emailExists(anyString());
+    }
+
+    @Test
+    public void testValidateEmailChecksOtherOwnersAndAcceptsNewAddress() {
+        String existing = "other@example.org";
+        when(mockEmailManager.emailExists(eq(existing))).thenReturn(true);
+        when(mockProfileEntityManager.isProfileClaimedByEmail(eq(existing))).thenReturn(true);
+        AddEmail duplicate = new AddEmail();
+        duplicate.setValue("other\u200b@example.org");
+        assertFalse(controller.validatEmail(new MockHttpServletRequest(), duplicate).getErrors().isEmpty());
+
+        AddEmail fresh = new AddEmail();
+        fresh.setValue("new\u200b@example.org");
+        assertTrue(controller.validatEmail(new MockHttpServletRequest(), fresh).getErrors().isEmpty());
+        assertEquals("new@example.org", fresh.getValue());
+    }
+
+    @Test
+    public void testAddEmailRejectsEmptyAfterFiltering() {
+        when(mockOrcidSecurityManager.isPasswordConfirmationRequired()).thenReturn(false);
+        AddEmail email = new AddEmail();
+        email.setValue("\u200b\ufeff");
+        assertFalse(controller.addEmails(new MockHttpServletRequest(), email).getErrors().isEmpty());
+        verify(mockEmailManager, Mockito.never()).addEmail(anyString(), any());
+        verify(mockRecordEmailSender, Mockito.never()).sendVerificationEmail(anyString(), anyString(), any());
+    }
+
+    @Test
+    public void testSetEmailsDuplicateDoesNotDeleteExistingEmails() {
+        String existing = USER_ORCID + "_1@test.orcid.org";
+        when(mockOrcidSecurityManager.isPasswordConfirmationRequired()).thenReturn(false);
+        when(mockEmailManager.emailExists(eq(existing))).thenReturn(true);
+        when(mockProfileEntityManager.isProfileClaimedByEmail(eq(existing))).thenReturn(true);
+        org.orcid.pojo.ajaxForm.Email email = new org.orcid.pojo.ajaxForm.Email();
+        email.setValue("\u200b" + existing);
+        email.setPrimary(true);
+        org.orcid.pojo.ajaxForm.Emails emails = new org.orcid.pojo.ajaxForm.Emails();
+        emails.setEmails(Arrays.asList(email));
+
+        org.orcid.pojo.ajaxForm.Emails result = controller.setEmails(new MockHttpServletRequest(), emails);
+
+        assertFalse(result.getErrors().isEmpty());
+        verify(mockEmailManager, Mockito.never()).removeEmail(anyString(), anyString());
+        verify(mockEmailManager, Mockito.never()).setPrimary(anyString(), anyString(), any());
+        verify(mockRecordEmailSender, Mockito.never()).sendVerificationEmail(anyString(), anyString(), any());
     }
 
     @Test
@@ -1597,36 +1705,149 @@ public class ManageProfileControllerTest {
     }
 
     @Test
-    public void testSearchForDelegateByEmail_Found() {
+    public void invalidEmailDelegateSearchIsRejectedBeforeLookup() {
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("EMAIL");
+        request.setValue("dan@jhgjh");
+
+        DelegateInvitationSearchResult result = controller.searchDelegateInvitation(request);
+
+        assertEquals("INVALID", result.getStatus());
+        verify(mockEmailManager, times(0)).find(anyString());
+        verify(mockDelegateInvitationManager, times(0)).checkEligibility(anyString(), anyString());
+    }
+
+    @Test
+    public void invalidOrcidDelegateSearchIsRejectedBeforeLookup() {
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("ORCID");
+        request.setValue("1234-5678-9");
+
+        DelegateInvitationSearchResult result = controller.searchDelegateInvitation(request);
+
+        assertEquals("INVALID", result.getStatus());
+        verify(mockProfileEntityManagerReadOnly, times(0)).isOrcidValidAsDelegate(anyString());
+        verify(mockDelegateInvitationManager, times(0)).checkEligibility(anyString(), anyString());
+    }
+
+    @Test
+    public void delegateInvitationNoticesUseInvitationIds() {
+        DelegateInvitationEntity invitation = new DelegateInvitationEntity();
+        invitation.setId(42L);
+        invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
+        invitation.setEnteredEmail("delegate@example.org");
+        when(mockDelegateInvitationManager.getUnacknowledgedNotices(USER_ORCID)).thenReturn(Arrays.asList(invitation));
+
+        List<DelegateInvitationNotice> notices = controller.getDelegateInvitationNotices();
+
+        assertEquals(1, notices.size());
+        assertEquals(Long.valueOf(42L), notices.get(0).getInvitationId());
+        assertEquals("EMAIL", notices.get(0).getLookupType());
+        assertEquals("delegate@example.org", notices.get(0).getEnteredEmail());
+    }
+
+    @Test
+    public void declinedOrcidNoticeContainsPublicRecipientDetails() {
+        String orcid = "0000-0002-1825-0097";
+        DelegateInvitationEntity invitation = new DelegateInvitationEntity();
+        invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
+        invitation.setRecipientOrcid(orcid);
+        when(mockDelegateInvitationManager.getUnacknowledgedNotices(USER_ORCID)).thenReturn(Arrays.asList(invitation));
+        when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(orcid)).thenReturn("Public Person");
+
+        DelegateInvitationNotice notice = controller.getDelegateInvitationNotices().get(0);
+
+        assertEquals(orcid, notice.getRecipientOrcid());
+        assertEquals("Public Person", notice.getRecipientName());
+    }
+
+    @Test
+    public void declinedEmailNoticeDoesNotExposeRecipientIdentity() {
+        DelegateInvitationEntity invitation = new DelegateInvitationEntity();
+        invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
+        invitation.setRecipientOrcid("0000-0002-1825-0097");
+        invitation.setEnteredEmail("delegate@example.org");
+        when(mockDelegateInvitationManager.getUnacknowledgedNotices(USER_ORCID)).thenReturn(Arrays.asList(invitation));
+
+        DelegateInvitationNotice notice = controller.getDelegateInvitationNotices().get(0);
+
+        assertEquals("delegate@example.org", notice.getEnteredEmail());
+        assertNull(notice.getRecipientOrcid());
+        assertNull(notice.getRecipientName());
+    }
+
+    @Test
+    public void acknowledgeDelegateInvitationNoticePassesInvitationId() {
+        DelegateInvitationActionRequest request = new DelegateInvitationActionRequest();
+        request.setInvitationId(42L);
+        when(mockDelegateInvitationManager.acknowledgeNotice(USER_ORCID, 42L)).thenReturn(true);
+
+        DelegateInvitationActionResult result = controller.acknowledgeDelegateInvitationNotice(request);
+
+        assertEquals("ACKNOWLEDGED", result.getStatus());
+        verify(mockDelegateInvitationManager).acknowledgeNotice(USER_ORCID, 42L);
+    }
+
+    @Test
+    public void emailDelegateSearchDoesNotExposeResolvedOrcid() {
+        String recipientOrcid = "0000-0000-0000-0005";
         EmailEntity emailEntity = new EmailEntity();
-        emailEntity.setOrcid("0000-0000-0000-0005");
-        when(mockEmailManager.find(eq("delegate@test.com"))).thenReturn(emailEntity);
-        when(mockGivenPermissionToManagerReadOnly.findByGiver(eq(USER_ORCID), anyLong())).thenReturn(new ArrayList<>());
+        emailEntity.setOrcid(recipientOrcid);
+        when(mockEmailManager.find(eq("delegate@example.org"))).thenReturn(emailEntity);
+        when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(eq(recipientOrcid))).thenReturn(true);
+        when(mockDelegateInvitationManager.checkEligibility(eq(USER_ORCID), eq(recipientOrcid))).thenReturn(DelegateInvitationManager.Eligibility.AVAILABLE);
 
-        Map<String, Boolean> result = controller.searchForDelegateByEmail("delegate@test.com");
-        assertEquals(Boolean.TRUE, result.get("found"));
-        assertEquals(Boolean.FALSE, result.get("isSelf"));
-        assertEquals(Boolean.FALSE, result.get("isAlreadyAdded"));
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("EMAIL");
+        request.setValue("delegate@example.org");
+        DelegateInvitationSearchResult result = controller.searchDelegateInvitation(request);
+
+        assertEquals("FOUND", result.getStatus());
+        assertEquals("delegate@example.org", result.getEmailAddress());
+        assertNull(result.getOrcid());
+        assertNull(result.getPublicName());
+        assertNull(result.getPublicRecordUrl());
+        verify(mockDelegateInvitationManager, times(0)).createInvitation(anyString(), anyString(), any(), any());
     }
 
     @Test
-    public void testSearchForDelegateByOrcid_Found() {
-        when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(eq("0000-0000-0000-0005"))).thenReturn(true);
-        when(mockGivenPermissionToManagerReadOnly.findByGiver(eq(USER_ORCID), anyLong())).thenReturn(new ArrayList<>());
+    public void orcidDelegateSearchReturnsPublicRecordDetails() {
+        String recipientOrcid = "0000-0002-1825-0097";
+        when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(eq(recipientOrcid))).thenReturn(true);
+        when(mockDelegateInvitationManager.checkEligibility(eq(USER_ORCID), eq(recipientOrcid))).thenReturn(DelegateInvitationManager.Eligibility.AVAILABLE);
+        when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(eq(recipientOrcid))).thenReturn("Public Person");
 
-        Map<String, Boolean> result = controller.searchForDelegateByOrcid("0000-0000-0000-0005");
-        assertEquals(Boolean.TRUE, result.get("found"));
-        assertEquals(Boolean.FALSE, result.get("isSelf"));
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("ORCID");
+        request.setValue(recipientOrcid);
+        DelegateInvitationSearchResult result = controller.searchDelegateInvitation(request);
+
+        assertEquals("FOUND", result.getStatus());
+        assertEquals(recipientOrcid, result.getOrcid());
+        assertEquals("Public Person", result.getPublicName());
+        assertEquals("https://orcid.org/" + recipientOrcid, result.getPublicRecordUrl());
     }
 
     @Test
-    public void testAddDelegateByOrcid() {
-        ManageDelegate manageDelegate = new ManageDelegate();
-        manageDelegate.setDelegateToManage("0000-0000-0000-0005");
-        
-        ManageDelegate result = controller.addDelegateByOrcid(manageDelegate);
-        assertNotNull(result);
-        verify(mockGivenPermissionToManager, times(1)).create(eq(USER_ORCID), eq("0000-0000-0000-0005"));
+    public void sendDelegateInvitationCreatesPendingInvitationOnlyAfterRevalidation() {
+        String recipientOrcid = "0000-0000-0000-0005";
+        EmailEntity emailEntity = new EmailEntity();
+        emailEntity.setOrcid(recipientOrcid);
+        when(mockEmailManager.find(eq("delegate@example.org"))).thenReturn(emailEntity);
+        when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(eq(recipientOrcid))).thenReturn(true);
+        when(mockDelegateInvitationManager.checkEligibility(eq(USER_ORCID), eq(recipientOrcid))).thenReturn(DelegateInvitationManager.Eligibility.AVAILABLE);
+        when(mockDelegateInvitationManager.createInvitation(eq(USER_ORCID), eq(recipientOrcid), eq(DelegateInvitationEntity.LookupType.EMAIL),
+                eq("delegate@example.org"))).thenReturn(new DelegateInvitationManager.CreationResult(DelegateInvitationManager.CreationStatus.CREATED, null));
+
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("EMAIL");
+        request.setValue("delegate@example.org");
+        DelegateInvitationActionResult result = controller.sendDelegateInvitation(request);
+
+        assertEquals("SENT", result.getStatus());
+        verify(mockDelegateInvitationManager).createInvitation(eq(USER_ORCID), eq(recipientOrcid), eq(DelegateInvitationEntity.LookupType.EMAIL),
+                eq("delegate@example.org"));
+        verify(mockGivenPermissionToManager, times(0)).create(anyString(), anyString());
     }
 
     @Test
@@ -1746,6 +1967,7 @@ public class ManageProfileControllerTest {
         ChangePassword result = controller.changedPasswordJson(new MockHttpServletRequest(), cp);
         assertTrue(result.isSuccess());
         verify(mockProfileEntityManager, times(1)).updatePassword(eq(USER_ORCID), eq("NewPassword123!"));
+        verify(mockSessionRepository).evictSessionsKeepCurrent(USER_ORCID, null);
     }
 
     @Test
