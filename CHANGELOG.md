@@ -1,3 +1,9 @@
+## v3.26.8 - 2026-11-30
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.7...v3.26.8)
+
+- [#7794](https://github.com/ORCID/ORCID-Source/pull/7794): Update search query and mm parameter
+
 ## v3.26.7 - 2026-11-26
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.6...v3.26.7)
