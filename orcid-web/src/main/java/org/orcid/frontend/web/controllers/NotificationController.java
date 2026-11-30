@@ -1,15 +1,19 @@
 package org.orcid.frontend.web.controllers;
 
 import java.io.UnsupportedEncodingException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.lang3.StringUtils;
 import org.ehcache.UserManagedCache;
+import org.ehcache.config.builders.ExpiryPolicyBuilder;
+import org.ehcache.config.builders.ResourcePoolsBuilder;
 import org.ehcache.config.builders.UserManagedCacheBuilder;
 import org.orcid.core.common.manager.EmailFrequencyManager;
 import org.orcid.core.manager.ClientDetailsEntityCacheManager;
@@ -72,9 +76,19 @@ public class NotificationController extends BaseController {
         return new ModelAndView("notifications");
     }
 
-    UserManagedCache<String, Boolean> isObsoleteNotificationAlertsCheckDone =
-            UserManagedCacheBuilder.newUserManagedCacheBuilder(String.class, Boolean.class).build(true);
+    private static final long OBSOLETE_NOTIFICATION_ALERTS_CHECK_MAX_ENTRIES = 100_000;
 
+    private static final Duration OBSOLETE_NOTIFICATION_ALERTS_CHECK_TTL = Duration.ofHours(24);
+
+    // Bounded so it does not keep one entry per ORCID iD for the lifetime of the JVM; re-running the
+    // check after eviction/expiry is harmless since it only archives already actioned alerts.
+    UserManagedCache<String, Boolean> isObsoleteNotificationAlertsCheckDone = UserManagedCacheBuilder
+            .newUserManagedCacheBuilder(String.class, Boolean.class)
+            .withResourcePools(ResourcePoolsBuilder.heap(OBSOLETE_NOTIFICATION_ALERTS_CHECK_MAX_ENTRIES))
+            .withExpiry(ExpiryPolicyBuilder.timeToLiveExpiration(OBSOLETE_NOTIFICATION_ALERTS_CHECK_TTL))
+            .build(true);
+
+    @PreDestroy
     public void shutdown() {
         isObsoleteNotificationAlertsCheckDone.close();
     }
