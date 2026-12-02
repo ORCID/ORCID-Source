@@ -86,8 +86,6 @@ public class DelegateInvitationMessaging {
             String link = base + "/delegate-invitation?token=" + invitationToken + "&decision=";
             params.put("acceptUrl", link + "ACCEPT");
             params.put("declineUrl", link + "DECLINE");
-            LOGGER.debug("Delegate invitation {} for recipient {}: accept link {} decline link {}", invitation.getId(), owner,
-                    link + "ACCEPT", link + "DECLINE");
         }
 
         String subject = templateManager.processTemplate("delegate_invitation_subject.ftl", params, locale).trim();
