@@ -931,6 +931,56 @@ public class PasswordResetControllerTest {
         verify(registrationManager).createAffiliation(reg, ORCID);
     }
 
+    @Test
+    public void reactivationConfirmationRejectsMissingInvalidAndReusedCaptcha() throws Exception {
+        for (String token : new String[] { null, "", "invalid", "reused" }) {
+            Reactivation reg = validReactivation();
+            reg.setCaptchaProvider("turnstile");
+            reg.setCaptchaRegistrationId("captcha-id");
+            reg.setGrecaptchaWidgetId(Text.valueOf("widget"));
+            reg.setGrecaptcha(token == null ? null : Text.valueOf(token));
+            MockHttpServletRequest request = newRequest();
+            request.getSession().setAttribute("registration-captcha-provider", "turnstile");
+            request.getSession().setAttribute("registration-captcha-id", "captcha-id");
+
+            Redirect result = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+
+            assertEquals(BASE_URL + "/register", result.getUrl());
+            assertEquals(Arrays.asList("registrationForm.recaptcha.error"), result.getErrors());
+        }
+        verify(profileEntityManager, never()).reactivate(anyString(), anyString(), any());
+    }
+
+    @Test
+    public void reactivationConfirmationConsumesVerifiedCaptcha() throws Exception {
+        Reactivation reg = validReactivation();
+        reg.setGrecaptchaWidgetId(Text.valueOf("widget"));
+        reg.setGrecaptcha(Text.valueOf("verified"));
+        MockHttpServletRequest request = newRequest();
+        request.getSession().setAttribute(RegistrationController.GRECAPTCHA_SESSION_ATTRIBUTE_NAME, "verified");
+
+        Redirect result = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+        assertEquals(BASE_URL + "/my-orcid", result.getUrl());
+        assertTrue(result.getErrors().isEmpty());
+        assertNull(request.getSession().getAttribute(RegistrationController.GRECAPTCHA_SESSION_ATTRIBUTE_NAME));
+
+        Redirect replay = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+        assertEquals(Arrays.asList("registrationForm.recaptcha.error"), replay.getErrors());
+        verify(profileEntityManager, times(1)).reactivate(anyString(), anyString(), any());
+    }
+
+    @Test
+    public void reactivationConfirmationRejectsMissingCaptchaSession() throws Exception {
+        Reactivation reg = validReactivation();
+        MockHttpServletRequest request = newRequest();
+        request.getSession().removeAttribute("registration-captcha-id");
+
+        Redirect result = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+
+        assertEquals(Arrays.asList("registrationForm.recaptcha.error"), result.getErrors());
+        verify(profileEntityManager, never()).reactivate(anyString(), anyString(), any());
+    }
+
     private void mockValidJwt(String token, String orcid) {
         JWTClaimsSet claims = new JWTClaimsSet.Builder().subject(orcid)
                 .expirationTime(new Date(System.currentTimeMillis() + 3600000)).build();
@@ -957,6 +1007,8 @@ public class PasswordResetControllerTest {
         reg.setEmailsAdditional(new ArrayList<Text>());
         reg.setValNumServer(10);
         reg.setValNumClient(5);
+        reg.setCaptchaProvider("turnstile");
+        reg.setCaptchaRegistrationId("captcha-id");
         setField(reg, Reactivation.class, "resetParams", "legacy-token");
 
         when(encryptionManager.decryptForExternalUse(anyString()))
@@ -985,6 +1037,8 @@ public class PasswordResetControllerTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("127.0.0.1");
         request.setSession(new MockHttpSession());
+        request.getSession().setAttribute("registration-captcha-provider", "turnstile");
+        request.getSession().setAttribute("registration-captcha-id", "captcha-id");
         return request;
     }
 

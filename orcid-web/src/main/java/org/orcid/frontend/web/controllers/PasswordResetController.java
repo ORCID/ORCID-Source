@@ -538,6 +538,12 @@ public class PasswordResetController extends BaseController {
             throws UnsupportedEncodingException {
         Redirect r = new Redirect();
 
+        if (!registrationController.captchaConfirmationValid(request, reg)) {
+            r.setUrl(getBaseUri() + "/register");
+            setError(r, "registrationForm.recaptcha.error");
+            return r;
+        }
+
         // Strip any html code from names before validating them
         if (!PojoUtil.isEmpty(reg.getFamilyNames())) {
             reg.getFamilyNames().setValue(OrcidStringUtils.stripHtml(reg.getFamilyNames().getValue()));
@@ -561,6 +567,7 @@ public class PasswordResetController extends BaseController {
         }
 
         reactivateAndLogUserIn(request, response, reg);
+        registrationController.clearCaptchaSession(request);
         if(OrcidOauth2Constants.SOCIAL.equals(reg.getLinkType())) {
             Map<String, String> signedInData = socialSignInUtils.getSignedInData(request, response);
             if(signedInData != null && signedInData.containsKey(OrcidOauth2Constants.PROVIDER_ID)) {

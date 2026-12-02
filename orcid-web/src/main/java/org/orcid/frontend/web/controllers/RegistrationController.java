@@ -236,6 +236,24 @@ public class RegistrationController extends BaseController {
         return reg.getGrecaptchaWidgetId() != null && reg.getGrecaptchaWidgetId().getValue() != null;
     }
 
+    boolean captchaConfirmationValid(HttpServletRequest request, Registration reg) {
+        if (!matchesCaptchaRegistration(request, reg)) {
+            return false;
+        }
+        if (captchaLoaded(reg) || Boolean.TRUE.equals(request.getSession().getAttribute(CAPTCHA_LOADED))) {
+            return request.getSession().getAttribute(GRECAPTCHA_SESSION_ATTRIBUTE_NAME) != null && !PojoUtil.isEmpty(reg.getGrecaptcha())
+                    && reg.getGrecaptcha().getValue().equals(request.getSession().getAttribute(GRECAPTCHA_SESSION_ATTRIBUTE_NAME));
+        }
+        return true;
+    }
+
+    void clearCaptchaSession(HttpServletRequest request) {
+        request.getSession().removeAttribute(GRECAPTCHA_SESSION_ATTRIBUTE_NAME);
+        request.getSession().removeAttribute(CAPTCHA_PROVIDER);
+        request.getSession().removeAttribute(CAPTCHA_REGISTRATION_ID);
+        request.getSession().removeAttribute(CAPTCHA_LOADED);
+    }
+
     @RequestMapping(value = { "/registerConfirm.json", "/shibboleth/registerConfirm.json" }, method = RequestMethod.POST)
     public @ResponseBody Redirect setRegisterConfirm(HttpServletRequest request, HttpServletResponse response, @RequestBody Registration reg)
             throws UnsupportedEncodingException {
@@ -245,21 +263,12 @@ public class RegistrationController extends BaseController {
 
         // If recatcha wasn't loaded do nothing. This is for countries that
         // block google.
-        if (!matchesCaptchaRegistration(request, reg)) {
+        if (!captchaConfirmationValid(request, reg)) {
             r.setUrl(getBaseUri() + "/register");
             setError(r, "registrationForm.recaptcha.error");
             return r;
         }
         if (captchaLoaded(reg) || Boolean.TRUE.equals(request.getSession().getAttribute(CAPTCHA_LOADED))) {
-            // If the captcha verified key is not in the session, redirect to
-            // the login page
-            if (request.getSession().getAttribute(GRECAPTCHA_SESSION_ATTRIBUTE_NAME) == null || PojoUtil.isEmpty(reg.getGrecaptcha())
-                    || !reg.getGrecaptcha().getValue().equals(request.getSession().getAttribute(GRECAPTCHA_SESSION_ATTRIBUTE_NAME))) {
-                r.setUrl(getBaseUri() + "/register");
-                setError(r, "registrationForm.recaptcha.error");
-                return r;
-            }
-
             usedCaptcha = true;
         }
 
@@ -300,10 +309,7 @@ public class RegistrationController extends BaseController {
             return r;
         }
 
-        request.getSession().removeAttribute(GRECAPTCHA_SESSION_ATTRIBUTE_NAME);
-        request.getSession().removeAttribute(CAPTCHA_PROVIDER);
-        request.getSession().removeAttribute(CAPTCHA_REGISTRATION_ID);
-        request.getSession().removeAttribute(CAPTCHA_LOADED);
+        clearCaptchaSession(request);
 
         if (OrcidOauth2Constants.SOCIAL.equals(reg.getLinkType())) {
             Map<String, String> signedInData = socialSignInUtils.getSignedInData(request, response);
