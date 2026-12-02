@@ -1813,6 +1813,8 @@ public class ManageProfileControllerTest {
     @Test
     public void orcidDelegateSearchReturnsPublicRecordDetails() {
         String recipientOrcid = "0000-0002-1825-0097";
+        when(mockOrcidUrlManager.getBaseUrl()).thenReturn("https://dev.orcid.org/");
+        when(mockOrcidUrlManager.getPubBaseUrl()).thenReturn("https://pub.dev.orcid.org/v3.0");
         when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(eq(recipientOrcid))).thenReturn(true);
         when(mockDelegateInvitationManager.checkEligibility(eq(USER_ORCID), eq(recipientOrcid))).thenReturn(DelegateInvitationManager.Eligibility.AVAILABLE);
         when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(eq(recipientOrcid))).thenReturn("Public Person");
@@ -1825,7 +1827,7 @@ public class ManageProfileControllerTest {
         assertEquals("FOUND", result.getStatus());
         assertEquals(recipientOrcid, result.getOrcid());
         assertEquals("Public Person", result.getPublicName());
-        assertEquals("https://orcid.org/" + recipientOrcid, result.getPublicRecordUrl());
+        assertEquals("https://dev.orcid.org/" + recipientOrcid, result.getPublicRecordUrl());
     }
 
     @Test
