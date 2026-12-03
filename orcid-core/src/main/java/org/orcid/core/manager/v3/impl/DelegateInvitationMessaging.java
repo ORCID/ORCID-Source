@@ -72,6 +72,8 @@ public class DelegateInvitationMessaging {
             String name = publicName(otherOrcid);
             if (StringUtils.isNotBlank(name)) {
                 display = name;
+            } else {
+                display = messages.getMessage("delegate.invitation.name.private", null, locale);
             }
         }
         params.put("display", display);
