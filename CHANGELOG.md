@@ -1,3 +1,9 @@
+## v3.26.10 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.9...v3.26.10)
+
+- [#7800](https://github.com/ORCID/ORCID-Source/pull/7800): Change log level to debug so we only log it if needed
+
 ## v3.26.9 - 2026-12-02
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.8...v3.26.9)
