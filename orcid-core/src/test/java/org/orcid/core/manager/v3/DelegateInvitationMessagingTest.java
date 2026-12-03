@@ -169,9 +169,9 @@ public class DelegateInvitationMessagingTest {
         assertTrue(html.contains("<strong>Alice &lt;Example&gt;</strong>"));
         assertTrue(html.contains("href=\"https://orcid.org/" + SENDER + "\""));
         assertTrue(html.contains("Accept the invitation"));
-        assertTrue(html.contains("Reject the invitation"));
-        assertTrue(html.contains("&amp;decision=ACCEPT"));
-        assertTrue(html.contains("&amp;decision=DECLINE"));
+        assertTrue(html.contains("Decline the invitation"));
+        assertTrue(html.contains("href=\"https://orcid.org/delegate-invitation?token=" + TOKEN + "&amp;decision=ACCEPT\" style=\"display:inline-block;background:#285c75;color:#fff;padding:12px 16px;border-radius:4px;text-decoration:none;\">Accept delegate invitation</a>"));
+        assertTrue(html.contains("href=\"https://orcid.org/delegate-invitation?token=" + TOKEN + "&amp;decision=DECLINE\" style=\"display:inline-block;background:#c43c39;color:#fff;padding:12px 16px;border-radius:4px;text-decoration:none;\">Decline delegate invitation</a>"));
         assertFalse(html.contains("Alice <Example>"));
     }
 

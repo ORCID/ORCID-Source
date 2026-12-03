@@ -30,6 +30,7 @@ import org.junit.runner.RunWith;
 import org.orcid.persistence.dao.DelegateInvitationDao;
 import org.orcid.persistence.dao.GivenPermissionToDao;
 import org.orcid.persistence.dao.NotificationDao;
+import org.orcid.persistence.dao.ProfileDao;
 import org.orcid.persistence.jpa.entities.DelegateInvitationEntity;
 import org.orcid.persistence.jpa.entities.GivenPermissionToEntity;
 import org.orcid.persistence.jpa.entities.NotificationEntity;
@@ -62,6 +63,9 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
     private NotificationDao notificationDao;
 
     @Resource
+    private ProfileDao profileDao;
+
+    @Resource
     private TransactionTemplate transactionTemplate;
 
     @Resource
@@ -84,6 +88,10 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
 
     @Before
     public void rememberNotifications() {
+        transactionTemplate.execute(status -> {
+            profileDao.find(SENDER).setRecordLocked(false);
+            return null;
+        });
         existingNotifications = notificationIds();
     }
 
