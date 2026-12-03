@@ -210,7 +210,8 @@ public class ManageProfileController extends BaseWorkspaceController {
             notice.setLookupType(invitation.getLookupType().name());
             notice.setEnteredEmail(invitation.getEnteredEmail());
             if (invitation.getStatus() == DelegateInvitationEntity.Status.ACCEPTED
-                    || (invitation.getStatus() == DelegateInvitationEntity.Status.DECLINED
+                    || ((invitation.getStatus() == DelegateInvitationEntity.Status.DECLINED
+                            || invitation.getStatus() == DelegateInvitationEntity.Status.EXPIRED)
                             && invitation.getLookupType() == DelegateInvitationEntity.LookupType.ORCID)) {
                 notice.setRecipientOrcid(invitation.getRecipientOrcid());
                 notice.setRecipientName(getPublicName(invitation.getRecipientOrcid()));
