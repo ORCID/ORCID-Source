@@ -9,6 +9,12 @@ public interface DelegateInvitationDao extends GenericDao<DelegateInvitationEnti
 
     boolean lockSender(String senderOrcid);
 
+    boolean isSenderDeactivated(String senderOrcid);
+
+    boolean isSenderLocked(String senderOrcid);
+
+    List<DelegateInvitationEntity> findPendingBySenderForUpdate(String senderOrcid);
+
     DelegateInvitationEntity findPendingBySenderAndRecipient(String senderOrcid, String recipientOrcid);
 
     DelegateInvitationEntity findByIdForUpdate(Long invitationId);

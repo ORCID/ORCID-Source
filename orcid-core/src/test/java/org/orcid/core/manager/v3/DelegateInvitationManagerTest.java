@@ -134,6 +134,43 @@ public class DelegateInvitationManagerTest {
     }
 
     @Test
+    public void deactivatedSenderInvitationCannotBeAccepted() {
+        DelegateInvitationEntity invitation = pendingInvitation(new Date(System.currentTimeMillis() + 60_000));
+        invitation.setActionableNotificationId(100L);
+        when(delegateInvitationDao.findSenderById(42L)).thenReturn(SENDER);
+        when(delegateInvitationDao.findByIdForUpdate(42L)).thenReturn(invitation);
+        when(delegateInvitationDao.isSenderDeactivated(SENDER)).thenReturn(true);
+
+        assertEquals(DelegateInvitationManager.ResponseResult.EXPIRED,
+                delegateInvitationManager.respond(TOKEN, RECIPIENT, DelegateInvitationManager.Decision.ACCEPT));
+        assertEquals(DelegateInvitationEntity.Status.EXPIRED, invitation.getStatus());
+        verify(notificationDao).flagAsArchived(RECIPIENT, 100L);
+        verify(notificationDao).flagAsNonSendable(RECIPIENT, 100L);
+        verify(givenPermissionToDao, never()).merge(any(GivenPermissionToEntity.class));
+        verify(delegateInvitationMessaging, never()).responded(any());
+        assertEquals(DelegateInvitationManager.ResponseResult.EXPIRED,
+                delegateInvitationManager.respond(TOKEN, RECIPIENT, DelegateInvitationManager.Decision.DECLINE));
+        verify(notificationDao, Mockito.times(1)).flagAsArchived(RECIPIENT, 100L);
+    }
+
+    @Test
+    public void lockedSenderInvitationCannotBeAccepted() {
+        DelegateInvitationEntity invitation = pendingInvitation(new Date(System.currentTimeMillis() + 60_000));
+        invitation.setActionableNotificationId(100L);
+        when(delegateInvitationDao.findSenderById(42L)).thenReturn(SENDER);
+        when(delegateInvitationDao.findByIdForUpdate(42L)).thenReturn(invitation);
+        when(delegateInvitationDao.isSenderLocked(SENDER)).thenReturn(true);
+
+        assertEquals(DelegateInvitationManager.ResponseResult.EXPIRED,
+                delegateInvitationManager.respond(TOKEN, RECIPIENT, DelegateInvitationManager.Decision.ACCEPT));
+        assertEquals(DelegateInvitationEntity.Status.EXPIRED, invitation.getStatus());
+        verify(notificationDao).flagAsArchived(RECIPIENT, 100L);
+        verify(notificationDao).flagAsNonSendable(RECIPIENT, 100L);
+        verify(givenPermissionToDao, never()).merge(any(GivenPermissionToEntity.class));
+        verify(delegateInvitationMessaging, never()).responded(any());
+    }
+
+    @Test
     public void declineDoesNotCreateDelegatePermission() {
         DelegateInvitationEntity invitation = pendingInvitation(new Date(System.currentTimeMillis() + 60_000));
         when(delegateInvitationDao.findSenderById(42L)).thenReturn(SENDER);
