@@ -1762,6 +1762,21 @@ public class ManageProfileControllerTest {
     }
 
     @Test
+    public void expiredOrcidNoticeContainsPublicRecipientDetails() {
+        String orcid = "0000-0002-1825-0097";
+        DelegateInvitationEntity invitation = new DelegateInvitationEntity();
+        invitation.setStatus(DelegateInvitationEntity.Status.EXPIRED);
+        invitation.setRecipientOrcid(orcid);
+        when(mockDelegateInvitationManager.getUnacknowledgedNotices(USER_ORCID)).thenReturn(Arrays.asList(invitation));
+        when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(orcid)).thenReturn("Public Person");
+
+        DelegateInvitationNotice notice = controller.getDelegateInvitationNotices().get(0);
+
+        assertEquals(orcid, notice.getRecipientOrcid());
+        assertEquals("Public Person", notice.getRecipientName());
+    }
+
+    @Test
     public void declinedEmailNoticeDoesNotExposeRecipientIdentity() {
         DelegateInvitationEntity invitation = new DelegateInvitationEntity();
         invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
