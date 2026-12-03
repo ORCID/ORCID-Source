@@ -121,6 +121,9 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
             if (!authenticatedRecipientOrcid.equals(invitation.getRecipientOrcid())) {
                 return ResponseResult.NOT_RECIPIENT;
             }
+            if (invitation.getStatus() == DelegateInvitationEntity.Status.EXPIRED) {
+                return ResponseResult.EXPIRED;
+            }
             if (invitation.getStatus() != DelegateInvitationEntity.Status.PENDING) {
                 return ResponseResult.ALREADY_RESPONDED;
             }
@@ -131,10 +134,12 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
                 return ResponseResult.EXPIRED;
             }
 
+            if (delegateInvitationDao.isSenderDeactivated(senderOrcid) || delegateInvitationDao.isSenderLocked(senderOrcid)) {
+                expire(invitation);
+                return ResponseResult.EXPIRED;
+            }
+
             if (decision == Decision.ACCEPT) {
-                if (delegateInvitationDao.isSenderDeactivated(senderOrcid)) {
-                    return ResponseResult.NOT_FOUND;
-                }
                 if (!delegateInvitationDao.hasDelegatePermission(invitation.getSenderOrcid(), invitation.getRecipientOrcid())) {
                     GivenPermissionToEntity permission = new GivenPermissionToEntity();
                     permission.setGiver(invitation.getSenderOrcid());
@@ -229,6 +234,10 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
     }
 
     private void expire(DelegateInvitationEntity invitation) {
+        expire(invitation, notificationDao);
+    }
+
+    static void expire(DelegateInvitationEntity invitation, NotificationDao notificationDao) {
         invitation.setStatus(DelegateInvitationEntity.Status.EXPIRED);
         invitation.setSenderNoticeAcknowledged(false);
         if (invitation.getActionableNotificationId() != null) {

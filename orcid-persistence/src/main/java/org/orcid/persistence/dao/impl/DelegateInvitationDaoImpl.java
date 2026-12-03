@@ -36,6 +36,24 @@ public class DelegateInvitationDaoImpl extends GenericDaoImpl<DelegateInvitation
 
     @Override
     @Transactional
+    public boolean isSenderLocked(String senderOrcid) {
+        ProfileEntity sender = entityManager.find(ProfileEntity.class, senderOrcid);
+        return sender == null || Boolean.TRUE.equals(sender.getRecordLocked());
+    }
+
+    @Override
+    @Transactional
+    public List<DelegateInvitationEntity> findPendingBySenderForUpdate(String senderOrcid) {
+        TypedQuery<DelegateInvitationEntity> query = entityManager.createQuery(
+                "from DelegateInvitationEntity where senderOrcid = :senderOrcid and status = :status order by id", DelegateInvitationEntity.class);
+        query.setParameter("senderOrcid", senderOrcid);
+        query.setParameter("status", DelegateInvitationEntity.Status.PENDING);
+        query.setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        return query.getResultList();
+    }
+
+    @Override
+    @Transactional
     public DelegateInvitationEntity findPendingBySenderAndRecipient(String senderOrcid, String recipientOrcid) {
         TypedQuery<DelegateInvitationEntity> query = entityManager.createQuery(
                 "from DelegateInvitationEntity where senderOrcid = :senderOrcid and recipientOrcid = :recipientOrcid and status = :status",
