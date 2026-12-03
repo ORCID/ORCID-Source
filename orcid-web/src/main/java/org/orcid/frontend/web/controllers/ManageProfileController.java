@@ -284,7 +284,7 @@ public class ManageProfileController extends BaseWorkspaceController {
             searchResult.setOrcid(recipientOrcid);
             searchResult.setPublicName(getPublicName(recipientOrcid));
             searchResult.setHighlightedAffiliation(getPublicFeaturedAffiliation(recipientOrcid));
-            searchResult.setPublicRecordUrl(orcidUrlManager.getPubBaseUrl().replaceAll("/+$", "") + "/" + recipientOrcid);
+            searchResult.setPublicRecordUrl(orcidUrlManager.getBaseUrl().replaceAll("/+$", "") + "/" + recipientOrcid);
         }
         return new DelegateInvitationTarget(searchResult, recipientOrcid);
     }

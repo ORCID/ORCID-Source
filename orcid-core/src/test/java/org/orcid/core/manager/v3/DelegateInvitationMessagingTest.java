@@ -153,6 +153,8 @@ public class DelegateInvitationMessagingTest {
         assertFalse(recipient.getBodyHtml().contains("@"));
         assertFalse(sender.getBodyText().contains(TOKEN));
         assertTrue(recipient.getBodyText().contains(SENDER));
+        assertTrue(recipient.getBodyText().contains("Name is private"));
+        assertTrue(recipient.getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
 
@@ -190,13 +192,15 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void acceptedSenderNotificationFallsBackToOrcidForPrivateName() {
+    public void acceptedSenderNotificationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
         messaging.responded(invitation);
 
-        assertTrue(saved.get(0).getSubject().startsWith(RECIPIENT));
+        assertTrue(saved.get(0).getSubject().startsWith("Name is private"));
+        assertTrue(saved.get(0).getBodyText().contains("Name is private (https://orcid.org/" + RECIPIENT + ")"));
         assertTrue(saved.get(0).getBodyHtml().contains("href=\"https://orcid.org/" + RECIPIENT + "\""));
+        assertTrue(saved.get(0).getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test
@@ -218,13 +222,15 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void acceptedRecipientConfirmationFallsBackToOrcidForPrivateName() {
+    public void acceptedRecipientConfirmationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
         messaging.responded(invitation);
 
-        assertTrue(saved.get(1).getSubject().contains(SENDER));
+        assertTrue(saved.get(1).getSubject().contains("Name is private"));
+        assertTrue(saved.get(1).getBodyText().contains("Name is private (https://orcid.org/" + SENDER + ")"));
         assertTrue(saved.get(1).getBodyHtml().contains("href=\"https://orcid.org/" + SENDER + "\""));
+        assertTrue(saved.get(1).getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test
@@ -244,14 +250,16 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void declinedRecipientConfirmationFallsBackToOrcidWhenNameIsPrivate() {
+    public void declinedRecipientConfirmationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
         messaging.responded(invitation);
 
         NotificationDelegateEntity recipient = saved.get(1);
-        assertTrue(recipient.getSubject().contains(SENDER));
+        assertTrue(recipient.getSubject().contains("Name is private"));
+        assertTrue(recipient.getBodyText().contains("Name is private (https://orcid.org/" + SENDER + ")"));
         assertTrue(recipient.getBodyHtml().contains("href=\"https://orcid.org/" + SENDER + "\""));
+        assertTrue(recipient.getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test
@@ -284,13 +292,15 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void declinedSenderNotificationFallsBackToOrcidForPrivateName() {
+    public void declinedSenderNotificationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
         messaging.responded(invitation);
 
-        assertTrue(saved.get(0).getSubject().startsWith(RECIPIENT));
+        assertTrue(saved.get(0).getSubject().startsWith("Name is private"));
+        assertTrue(saved.get(0).getBodyText().contains("Name is private (https://orcid.org/" + RECIPIENT + ")"));
         assertTrue(saved.get(0).getBodyHtml().contains("href=\"https://orcid.org/" + RECIPIENT + "\""));
+        assertTrue(saved.get(0).getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test

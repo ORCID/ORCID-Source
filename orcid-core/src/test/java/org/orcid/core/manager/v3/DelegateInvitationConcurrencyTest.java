@@ -259,6 +259,23 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
     }
 
     @Test
+    public void enteredEmailCanBeResolvedFromActionableInvitationNotification() {
+        DelegateInvitationManager.CreationResult created = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,
+                DelegateInvitationEntity.LookupType.EMAIL, "entered@example.org");
+        assertEquals(DelegateInvitationManager.CreationStatus.CREATED, created.getStatus());
+
+        Long notificationId = created.getInvitation().getActionableNotificationId();
+        assertNotNull(notificationId);
+        assertEquals("entered@example.org", delegateInvitationDao.findEnteredEmailByActionableNotificationId(notificationId));
+        assertNull(delegateInvitationDao.findEnteredEmailByActionableNotificationId(Long.MAX_VALUE));
+
+        DelegateInvitationManager.CreationResult orcidInvitation = delegateInvitationManager.createInvitation(SENDER, "0000-0000-0000-0008",
+                DelegateInvitationEntity.LookupType.ORCID, null);
+        assertEquals(DelegateInvitationManager.CreationStatus.CREATED, orcidInvitation.getStatus());
+        assertNull(delegateInvitationDao.findEnteredEmailByActionableNotificationId(orcidInvitation.getInvitation().getActionableNotificationId()));
+    }
+
+    @Test
     public void deletingActionableNotificationKeepsInvitationHistory() {
         DelegateInvitationManager.CreationResult created = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,
                 DelegateInvitationEntity.LookupType.ORCID, null);
