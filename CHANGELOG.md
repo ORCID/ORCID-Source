@@ -1,3 +1,9 @@
+## v3.26.11 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.10...v3.26.11)
+
+- [#7799](https://github.com/ORCID/ORCID-Source/pull/7799): PD-15113  PD-15125  PD-15129 Fix delegate public record URLs and send delegate invitation to the additional email address private account name
+
 ## v3.26.10 - 2026-12-03
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.9...v3.26.10)
