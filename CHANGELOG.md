@@ -1,3 +1,9 @@
+## v3.26.9 - 2026-12-02
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.8...v3.26.9)
+
+- [#7798](https://github.com/ORCID/ORCID-Source/pull/7798): PD-15108 Validate CAPTCHA during account reactivation
+
 ## v3.26.8 - 2026-11-30
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.7...v3.26.8)
