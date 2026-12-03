@@ -132,6 +132,9 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
             }
 
             if (decision == Decision.ACCEPT) {
+                if (delegateInvitationDao.isSenderDeactivated(senderOrcid)) {
+                    return ResponseResult.NOT_FOUND;
+                }
                 if (!delegateInvitationDao.hasDelegatePermission(invitation.getSenderOrcid(), invitation.getRecipientOrcid())) {
                     GivenPermissionToEntity permission = new GivenPermissionToEntity();
                     permission.setGiver(invitation.getSenderOrcid());

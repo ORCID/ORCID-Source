@@ -134,6 +134,20 @@ public class DelegateInvitationManagerTest {
     }
 
     @Test
+    public void deactivatedSenderInvitationCannotBeAccepted() {
+        DelegateInvitationEntity invitation = pendingInvitation(new Date(System.currentTimeMillis() + 60_000));
+        when(delegateInvitationDao.findSenderById(42L)).thenReturn(SENDER);
+        when(delegateInvitationDao.findByIdForUpdate(42L)).thenReturn(invitation);
+        when(delegateInvitationDao.isSenderDeactivated(SENDER)).thenReturn(true);
+
+        assertEquals(DelegateInvitationManager.ResponseResult.NOT_FOUND,
+                delegateInvitationManager.respond(TOKEN, RECIPIENT, DelegateInvitationManager.Decision.ACCEPT));
+        assertEquals(DelegateInvitationEntity.Status.PENDING, invitation.getStatus());
+        verify(givenPermissionToDao, never()).merge(any(GivenPermissionToEntity.class));
+        verify(delegateInvitationMessaging, never()).responded(any());
+    }
+
+    @Test
     public void declineDoesNotCreateDelegatePermission() {
         DelegateInvitationEntity invitation = pendingInvitation(new Date(System.currentTimeMillis() + 60_000));
         when(delegateInvitationDao.findSenderById(42L)).thenReturn(SENDER);

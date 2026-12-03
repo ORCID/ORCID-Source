@@ -29,6 +29,13 @@ public class DelegateInvitationDaoImpl extends GenericDaoImpl<DelegateInvitation
 
     @Override
     @Transactional
+    public boolean isSenderDeactivated(String senderOrcid) {
+        ProfileEntity sender = entityManager.find(ProfileEntity.class, senderOrcid);
+        return sender == null || sender.getDeactivationDate() != null;
+    }
+
+    @Override
+    @Transactional
     public DelegateInvitationEntity findPendingBySenderAndRecipient(String senderOrcid, String recipientOrcid) {
         TypedQuery<DelegateInvitationEntity> query = entityManager.createQuery(
                 "from DelegateInvitationEntity where senderOrcid = :senderOrcid and recipientOrcid = :recipientOrcid and status = :status",

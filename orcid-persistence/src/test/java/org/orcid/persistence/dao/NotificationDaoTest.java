@@ -26,6 +26,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.orcid.persistence.constants.SendEmailFrequency;
 import org.orcid.persistence.jpa.entities.NotificationAddItemsEntity;
+import org.orcid.persistence.jpa.entities.NotificationAdministrativeEntity;
 import org.orcid.persistence.jpa.entities.NotificationAmendedEntity;
 import org.orcid.persistence.jpa.entities.NotificationCustomEntity;
 import org.orcid.persistence.jpa.entities.NotificationDelegateEntity;
@@ -608,7 +609,8 @@ public class NotificationDaoTest extends DBUnitTest {
     @Test
     public void delegateUsesAmendedFrequencyAndSharesLastSentDate() {
         String orcid = "0000-0000-0000-0003";
-        emailFrequencyDao.updateSendChangeNotifications(orcid, SendEmailFrequency.WEEKLY);
+        emailFrequencyDao.updateSendChangeNotifications(orcid, SendEmailFrequency.NEVER);
+        emailFrequencyDao.updateSendAdministrativeChangeNotifications(orcid, SendEmailFrequency.WEEKLY);
         NotificationDelegateEntity delegate = new NotificationDelegateEntity();
         delegate.setOrcid(orcid);
         delegate.setSubject("delegate");
@@ -619,10 +621,16 @@ public class NotificationDaoTest extends DBUnitTest {
         assertTrue(notificationDao.findNotificationsToSend(now, orcid, old).stream().anyMatch(n -> n.getId().equals(delegate.getId())));
         delegate.setSentDate(now);
         notificationDao.merge(delegate);
+        NotificationAdministrativeEntity administrative = new NotificationAdministrativeEntity();
+        administrative.setOrcid(orcid);
+        notificationDao.persist(administrative);
         notificationDao.flush();
         assertTrue(notificationDao.findNotificationsToSend(new Date(now.getTime() + 86400000), orcid, old).stream()
-                .noneMatch(n -> n instanceof NotificationAmendedEntity));
-        emailFrequencyDao.updateSendChangeNotifications(orcid, SendEmailFrequency.NEVER);
+                .noneMatch(n -> n.getId().equals(administrative.getId())));
+        assertTrue(notificationDao.findNotificationsToSend(new Date(now.getTime() + 8L * 86400000), orcid, old).stream()
+                .anyMatch(n -> n.getId().equals(administrative.getId())));
+        emailFrequencyDao.updateSendAdministrativeChangeNotifications(orcid, SendEmailFrequency.NEVER);
+        emailFrequencyDao.updateSendChangeNotifications(orcid, SendEmailFrequency.IMMEDIATELY);
         NotificationDelegateEntity another = new NotificationDelegateEntity();
         another.setOrcid(orcid);
         notificationDao.persist(another);
