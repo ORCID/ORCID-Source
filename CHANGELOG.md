@@ -1,3 +1,9 @@
+## v3.26.12 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.11...v3.26.12)
+
+- [#7801](https://github.com/ORCID/ORCID-Source/pull/7801): PD-15130 Show recipient details for expired ORCID invitations
+
 ## v3.26.11 - 2026-12-03
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.10...v3.26.11)
