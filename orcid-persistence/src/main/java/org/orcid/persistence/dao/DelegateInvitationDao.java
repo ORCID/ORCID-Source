@@ -15,6 +15,8 @@ public interface DelegateInvitationDao extends GenericDao<DelegateInvitationEnti
 
     String findSenderById(Long invitationId);
 
+    String findEnteredEmailByActionableNotificationId(Long notificationId);
+
     boolean hasDelegatePermission(String senderOrcid, String recipientOrcid);
 
     List<DelegateInvitationEntity> findUnacknowledgedNotices(String senderOrcid);

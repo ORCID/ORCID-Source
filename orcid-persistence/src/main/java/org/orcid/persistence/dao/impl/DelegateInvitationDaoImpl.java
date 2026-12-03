@@ -60,6 +60,17 @@ public class DelegateInvitationDaoImpl extends GenericDaoImpl<DelegateInvitation
 
     @Override
     @Transactional
+    public String findEnteredEmailByActionableNotificationId(Long notificationId) {
+        TypedQuery<String> query = entityManager.createQuery(
+                "select invitation.enteredEmail from DelegateInvitationEntity invitation, NotificationDelegateEntity notification where notification.id = invitation.actionableNotificationId and invitation.actionableNotificationId = :notificationId and invitation.enteredEmail is not null",
+                String.class);
+        query.setParameter("notificationId", notificationId);
+        List<String> results = query.getResultList();
+        return results.isEmpty() ? null : results.get(0);
+    }
+
+    @Override
+    @Transactional
     public boolean hasDelegatePermission(String senderOrcid, String recipientOrcid) {
         TypedQuery<Long> query = entityManager.createQuery(
                 "select count(permission) from GivenPermissionToEntity permission where permission.giver = :senderOrcid and permission.receiver = :recipientOrcid",
