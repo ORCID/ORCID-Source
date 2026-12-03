@@ -1,3 +1,9 @@
+## v3.26.13 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.12...v3.26.13)
+
+- [#7802](https://github.com/ORCID/ORCID-Source/pull/7802): PD-15132 PD-15133  PD-15134  bug fixes for add delegate flow
+
 ## v3.26.12 - 2026-12-03
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.11...v3.26.12)
