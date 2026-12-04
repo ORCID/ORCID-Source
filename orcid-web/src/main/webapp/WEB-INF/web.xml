@@ -104,9 +104,12 @@
     <servlet>
         <servlet-name>dispatcher</servlet-name>
         <servlet-class>org.springframework.web.servlet.DispatcherServlet</servlet-class>
+        <!-- Intentionally empty: all beans (controllers, MVC infrastructure, view resolvers) live in the
+             root context loaded by ContextLoaderListener. Loading orcid-frontend-web-servlet.xml here as
+             well would instantiate every singleton twice (entity manager factories, connection pools, etc). -->
         <init-param>
             <param-name>contextConfigLocation</param-name>
-            <param-value>classpath*:/orcid-frontend-web-servlet.xml</param-value>
+            <param-value></param-value>
         </init-param>
         <load-on-startup>1</load-on-startup>
     </servlet>
