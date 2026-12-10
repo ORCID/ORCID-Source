@@ -1,3 +1,9 @@
+## v3.26.15 - 2026-12-10
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.14...v3.26.15)
+
+- [#7804](https://github.com/ORCID/ORCID-Source/pull/7804): PD-15179 Expand delegate notification locale coverage
+
 ## v3.26.14 - 2026-12-10
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.13...v3.26.14)
