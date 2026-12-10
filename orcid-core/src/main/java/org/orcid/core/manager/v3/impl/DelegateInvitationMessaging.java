@@ -63,6 +63,7 @@ public class DelegateInvitationMessaging {
 
     private NotificationDelegateEntity create(DelegateInvitationEntity invitation, String owner, String key, boolean actionable, String invitationToken) {
         Locale locale = localeFor(owner);
+        LOGGER.debug("Creating delegate notification '{}' for orcid {} with language {}", key, owner, locale.toLanguageTag());
         String otherOrcid = owner.equals(invitation.getSenderOrcid()) ? invitation.getRecipientOrcid() : invitation.getSenderOrcid();
         boolean invitedByEmail = key.endsWith(".sender.email");
         String identity = invitedByEmail ? invitation.getEnteredEmail() : otherOrcid;
@@ -103,6 +104,7 @@ public class DelegateInvitationMessaging {
         notification.setLang(locale.toLanguageTag());
         notification.setSendable(true);
         notificationDao.persist(notification);
+        LOGGER.debug("Saved delegate notification {} for orcid {} with lang {}", notification.getId(), notification.getOrcid(), notification.getLang());
         return notification;
     }
 

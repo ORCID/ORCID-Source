@@ -135,9 +135,9 @@ public class DelegateInvitationMessagingTest {
         when(profileEntityCacheManager.retrieve(SENDER)).thenReturn(sender);
         when(profileEntityCacheManager.retrieve(RECIPIENT)).thenReturn(recipient);
 
-        for (boolean senderIsEnglish : new boolean[] { true, false }) {
-            sender.setLocale(senderIsEnglish ? "EN" : "XX");
-            recipient.setLocale(senderIsEnglish ? "XX" : "EN");
+        for (String[] locales : new String[][] { { "EN", "XX" }, { "XX", "EN" }, { "XX", "XX" } }) {
+            sender.setLocale(locales[0]);
+            recipient.setLocale(locales[1]);
             for (String email : new String[] { null, "other@example.org" }) {
                 saved.clear();
                 DelegateInvitationEntity invitation = invitation(email);
@@ -150,7 +150,7 @@ public class DelegateInvitationMessagingTest {
                 assertEquals(6, saved.size());
                 for (int i = 0; i < saved.size(); i++) {
                     NotificationDelegateEntity notification = saved.get(i);
-                    boolean english = i % 2 == 0 ? senderIsEnglish : !senderIsEnglish;
+                    boolean english = "EN".equals(locales[i % 2]);
                     assertEquals(i % 2 == 0 ? SENDER : RECIPIENT, notification.getOrcid());
                     assertEquals(english ? "en" : "xx", notification.getLang());
                     assertEquals(!english, notification.getSubject().contains("XX"));
