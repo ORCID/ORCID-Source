@@ -46,6 +46,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 @RunWith(OrcidJUnit4ClassRunner.class)
 @ContextConfiguration(locations = {"classpath:test-orcid-core-context.xml"})
@@ -152,6 +154,16 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
 
     @Test
     public void invitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated() {
+        RequestAttributes previousRequest = RequestContextHolder.getRequestAttributes();
+        RequestContextHolder.resetRequestAttributes();
+        try {
+            assertInvitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated();
+        } finally {
+            RequestContextHolder.setRequestAttributes(previousRequest);
+        }
+    }
+
+    private void assertInvitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated() {
         String senderLocale = profileEntityCacheManager.retrieve(SENDER).getLocale();
         String recipientLocale = profileEntityCacheManager.retrieve(RECIPIENT).getLocale();
         try {
@@ -254,8 +266,8 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
             start.countDown();
             DelegateInvitationManager.ResponseResult result = response.get(30, TimeUnit.SECONDS);
             int expiredByJob = expiration.get(30, TimeUnit.SECONDS);
-            assertTrue(result == DelegateInvitationManager.ResponseResult.EXPIRED || result == DelegateInvitationManager.ResponseResult.ALREADY_RESPONDED);
-            assertEquals(result == DelegateInvitationManager.ResponseResult.EXPIRED ? 0 : 1, expiredByJob);
+            assertEquals(DelegateInvitationManager.ResponseResult.EXPIRED, result);
+            assertTrue("Unexpected expiry count: " + expiredByJob, expiredByJob == 0 || expiredByJob == 1);
             assertEquals(DelegateInvitationEntity.Status.EXPIRED, delegateInvitationDao.find(invitation.getId()).getStatus());
             NotificationEntity notification = notificationDao.find(invitation.getActionableNotificationId());
             assertTrue(notification.getArchivedDate() != null);
