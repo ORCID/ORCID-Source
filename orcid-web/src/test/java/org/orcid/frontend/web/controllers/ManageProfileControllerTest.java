@@ -1731,6 +1731,19 @@ public class ManageProfileControllerTest {
     }
 
     @Test
+    public void wellFormedUnknownOrcidWithInvalidChecksumReturnsNotFound() {
+        String orcid = "0101-0101-0101-0101";
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("ORCID");
+        request.setValue(orcid);
+        when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(orcid)).thenReturn(false);
+
+        assertEquals("NOT_FOUND", controller.searchDelegateInvitation(request).getStatus());
+        verify(mockProfileEntityManagerReadOnly).isOrcidValidAsDelegate(orcid);
+        verify(mockDelegateInvitationManager, times(0)).checkEligibility(anyString(), anyString());
+    }
+
+    @Test
     public void delegateInvitationNoticesUseInvitationIds() {
         DelegateInvitationEntity invitation = new DelegateInvitationEntity();
         invitation.setId(42L);

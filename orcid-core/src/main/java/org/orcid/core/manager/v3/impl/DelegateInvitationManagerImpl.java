@@ -75,7 +75,13 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
 
         try {
             return transactionTemplate.execute(status -> {
-                Eligibility eligibility = checkEligibilityInTransaction(senderOrcid, recipientOrcid);
+                if (senderOrcid.equals(recipientOrcid) || !delegateInvitationDao.lockSender(senderOrcid)) {
+                    return new CreationResult(CreationStatus.SELF, null);
+                }
+                if (delegateInvitationDao.isSenderLocked(senderOrcid)) {
+                    return new CreationResult(CreationStatus.SENDER_LOCKED, null);
+                }
+                Eligibility eligibility = checkEligibilityForLockedSender(senderOrcid, recipientOrcid);
                 if (eligibility != Eligibility.AVAILABLE) {
                     return new CreationResult(toCreationStatus(eligibility), null);
                 }
@@ -207,6 +213,10 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
             return Eligibility.SELF;
         }
 
+        return checkEligibilityForLockedSender(senderOrcid, recipientOrcid);
+    }
+
+    private Eligibility checkEligibilityForLockedSender(String senderOrcid, String recipientOrcid) {
         DelegateInvitationEntity existing = delegateInvitationDao.findPendingBySenderAndRecipient(senderOrcid, recipientOrcid);
         if (existing != null) {
             Date now = new Date();

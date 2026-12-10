@@ -15,6 +15,7 @@ public interface DelegateInvitationManager {
 
     enum CreationStatus {
         CREATED,
+        SENDER_LOCKED,
         SELF,
         ACTIVE_INVITATION,
         ALREADY_DELEGATE

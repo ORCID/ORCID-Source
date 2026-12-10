@@ -15,7 +15,6 @@ import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.jasypt.exceptions.EncryptionOperationNotPossibleException;
 import org.orcid.core.constants.EmailConstants;
-import org.orcid.core.crypto.OrcidCheckDigitGenerator;
 import org.orcid.core.manager.*;
 import org.orcid.core.manager.v3.*;
 import org.orcid.core.manager.v3.AddressManager;
@@ -243,7 +242,7 @@ public class ManageProfileController extends BaseWorkspaceController {
         DelegateInvitationEntity.LookupType lookupType;
         if (DelegateInvitationEntity.LookupType.ORCID.name().equals(lookupTypeValue)) {
             String normalizedOrcid = value.toUpperCase(Locale.ROOT);
-            if (!OrcidStringUtils.isValidOrcid(normalizedOrcid) || !OrcidCheckDigitGenerator.validate(normalizedOrcid)) {
+            if (!OrcidStringUtils.isValidOrcid(normalizedOrcid)) {
                 searchResult.setStatus("INVALID");
                 return new DelegateInvitationTarget(searchResult, null);
             }

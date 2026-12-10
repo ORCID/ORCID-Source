@@ -107,6 +107,87 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
+    public void senderInvitationAndAcceptanceUseSavedAccountLanguage() {
+        ProfileEntity profile = new ProfileEntity();
+        profile.setLocale("XX");
+        when(profileEntityCacheManager.retrieve(SENDER)).thenReturn(profile);
+        when(recordNameManagerReadOnly.fetchDisplayablePublicName(RECIPIENT)).thenReturn("Public Name");
+        DelegateInvitationEntity invitation = invitation(null);
+        messaging.created(invitation, TOKEN);
+        invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
+        messaging.responded(invitation);
+
+        for (NotificationDelegateEntity notification : new NotificationDelegateEntity[] { saved.get(0), saved.get(2) }) {
+            assertEquals("xx", notification.getLang());
+            assertTrue(notification.getSubject().contains("XX"));
+            assertTrue(notification.getSubject().contains("Public Name"));
+            assertTrue(notification.getBodyText().contains("XX"));
+            assertTrue(notification.getBodyHtml().contains("https://orcid.org/" + RECIPIENT));
+            assertFalse(notification.getBodyText().contains("account delegate"));
+            assertFalse(notification.getBodyHtml().contains("account delegate"));
+        }
+    }
+
+    @Test
+    public void senderAndRecipientMessagesUseTheirOwnProfileLanguages() {
+        ProfileEntity sender = new ProfileEntity();
+        ProfileEntity recipient = new ProfileEntity();
+        when(profileEntityCacheManager.retrieve(SENDER)).thenReturn(sender);
+        when(profileEntityCacheManager.retrieve(RECIPIENT)).thenReturn(recipient);
+
+        for (boolean senderIsEnglish : new boolean[] { true, false }) {
+            sender.setLocale(senderIsEnglish ? "EN" : "XX");
+            recipient.setLocale(senderIsEnglish ? "XX" : "EN");
+            for (String email : new String[] { null, "other@example.org" }) {
+                saved.clear();
+                DelegateInvitationEntity invitation = invitation(email);
+                messaging.created(invitation, TOKEN);
+                invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
+                messaging.responded(invitation);
+                invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
+                messaging.responded(invitation);
+
+                assertEquals(6, saved.size());
+                for (int i = 0; i < saved.size(); i++) {
+                    NotificationDelegateEntity notification = saved.get(i);
+                    boolean english = i % 2 == 0 ? senderIsEnglish : !senderIsEnglish;
+                    assertEquals(i % 2 == 0 ? SENDER : RECIPIENT, notification.getOrcid());
+                    assertEquals(english ? "en" : "xx", notification.getLang());
+                    assertEquals(!english, notification.getSubject().contains("XX"));
+                    assertEquals(!english, notification.getBodyText().contains("XX"));
+                    assertEquals(!english, notification.getBodyHtml().contains("XX"));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void revokeBundlesContainPseudoLocaleKeysWithoutParameters() throws Exception {
+        Properties english = new Properties();
+        try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/notification_delegate_en.properties")) {
+            assertNotNull(input);
+            english.load(input);
+        }
+        for (String language : new String[] { "xx", "lr", "rl" }) {
+            Properties localized = new Properties();
+            try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/notification_delegate_" + language + ".properties")) {
+                assertNotNull(input);
+                localized.load(input);
+            }
+            assertTrue(localized.stringPropertyNames().containsAll(english.stringPropertyNames()));
+            for (String key : english.stringPropertyNames()) {
+                assertEquals(language.toUpperCase(java.util.Locale.ROOT), localized.getProperty(key));
+            }
+            Properties subjects = new Properties();
+            try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/email_subject_" + language + ".properties")) {
+                assertNotNull(input);
+                subjects.load(input);
+            }
+            assertEquals("xx".equals(language) ? "X" : language.toUpperCase(java.util.Locale.ROOT), subjects.getProperty("email.subject.delegate.revoked"));
+        }
+    }
+
+    @Test
     public void invitationLinksOpenInNewTabs() {
         for (String email : new String[] { null, "other@example.org" }) {
             DelegateInvitationEntity invitation = invitation(email);

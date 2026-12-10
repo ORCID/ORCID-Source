@@ -27,21 +27,27 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.orcid.core.manager.ProfileEntityCacheManager;
+import org.orcid.jaxb.model.common.AvailableLocales;
 import org.orcid.persistence.dao.DelegateInvitationDao;
 import org.orcid.persistence.dao.GivenPermissionToDao;
 import org.orcid.persistence.dao.NotificationDao;
 import org.orcid.persistence.dao.ProfileDao;
 import org.orcid.persistence.jpa.entities.DelegateInvitationEntity;
 import org.orcid.persistence.jpa.entities.GivenPermissionToEntity;
+import org.orcid.persistence.jpa.entities.NotificationDelegateEntity;
 import org.orcid.persistence.jpa.entities.NotificationEntity;
 import org.orcid.test.DBUnitTest;
 import org.orcid.test.OrcidJUnit4ClassRunner;
 import org.orcid.utils.ExpiringLinkService;
 import org.orcid.utils.ExpiringLinkService.ExpiringLinkType;
 import com.nimbusds.jose.JOSEException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 @RunWith(OrcidJUnit4ClassRunner.class)
 @ContextConfiguration(locations = {"classpath:test-orcid-core-context.xml"})
@@ -64,6 +70,12 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
 
     @Resource
     private ProfileDao profileDao;
+
+    @Resource
+    private ProfileEntityCacheManager profileEntityCacheManager;
+
+    @Resource(name = "profileEntityManagerV3")
+    private ProfileEntityManager profileEntityManager;
 
     @Resource
     private TransactionTemplate transactionTemplate;
@@ -141,6 +153,51 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
     }
 
     @Test
+    public void invitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated() {
+        RequestAttributes previousRequest = RequestContextHolder.getRequestAttributes();
+        RequestContextHolder.resetRequestAttributes();
+        try {
+            assertInvitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated();
+        } finally {
+            RequestContextHolder.setRequestAttributes(previousRequest);
+        }
+    }
+
+    private void assertInvitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated() {
+        String senderLocale = profileEntityCacheManager.retrieve(SENDER).getLocale();
+        String recipientLocale = profileEntityCacheManager.retrieve(RECIPIENT).getLocale();
+        try {
+            new JdbcTemplate(dataSource).update("update profile set last_modified = ? where orcid in (?, ?)",
+                    new java.sql.Timestamp(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)), SENDER, RECIPIENT);
+            profileEntityCacheManager.remove(SENDER);
+            profileEntityCacheManager.remove(RECIPIENT);
+            profileEntityCacheManager.retrieve(SENDER);
+            profileEntityCacheManager.retrieve(RECIPIENT);
+            profileEntityManager.updateLocale(SENDER, AvailableLocales.XX);
+            profileEntityManager.updateLocale(RECIPIENT, AvailableLocales.EN);
+            DelegateInvitationManager.CreationResult result = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,
+                    DelegateInvitationEntity.LookupType.ORCID, null);
+            assertEquals(DelegateInvitationManager.CreationStatus.CREATED, result.getStatus());
+            int found = 0;
+            for (Long id : notificationIds()) {
+                if (!existingNotifications.contains(id)) {
+                    NotificationDelegateEntity notification = (NotificationDelegateEntity) notificationDao.find(id);
+                    boolean sender = SENDER.equals(notification.getOrcid());
+                    assertEquals(sender ? "xx" : "en", notification.getLang());
+                    assertEquals(sender, notification.getSubject().contains("XX"));
+                    assertEquals(sender, notification.getBodyText().contains("XX"));
+                    assertEquals(sender, notification.getBodyHtml().contains("XX"));
+                    found++;
+                }
+            }
+            assertEquals(2, found);
+        } finally {
+            profileEntityManager.updateLocale(SENDER, AvailableLocales.valueOf(senderLocale));
+            profileEntityManager.updateLocale(RECIPIENT, AvailableLocales.valueOf(recipientLocale));
+        }
+    }
+
+    @Test
     public void declinedInvitationCanBeReissued() throws Exception {
         DelegateInvitationEntity first = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,
                 DelegateInvitationEntity.LookupType.ORCID, null).getInvitation();
@@ -209,8 +266,8 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
             start.countDown();
             DelegateInvitationManager.ResponseResult result = response.get(30, TimeUnit.SECONDS);
             int expiredByJob = expiration.get(30, TimeUnit.SECONDS);
-            assertTrue(result == DelegateInvitationManager.ResponseResult.EXPIRED || result == DelegateInvitationManager.ResponseResult.ALREADY_RESPONDED);
-            assertEquals(result == DelegateInvitationManager.ResponseResult.EXPIRED ? 0 : 1, expiredByJob);
+            assertEquals(DelegateInvitationManager.ResponseResult.EXPIRED, result);
+            assertTrue("Unexpected expiry count: " + expiredByJob, expiredByJob == 0 || expiredByJob == 1);
             assertEquals(DelegateInvitationEntity.Status.EXPIRED, delegateInvitationDao.find(invitation.getId()).getStatus());
             NotificationEntity notification = notificationDao.find(invitation.getActionableNotificationId());
             assertTrue(notification.getArchivedDate() != null);

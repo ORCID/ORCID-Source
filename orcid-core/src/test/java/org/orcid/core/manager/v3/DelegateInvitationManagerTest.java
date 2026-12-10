@@ -108,6 +108,25 @@ public class DelegateInvitationManagerTest {
     }
 
     @Test
+    public void lockedSenderCannotCreateInvitationButCanCheckEligibility() {
+        when(delegateInvitationDao.isSenderLocked(SENDER)).thenReturn(true);
+
+        DelegateInvitationManager.CreationResult result = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,
+                DelegateInvitationEntity.LookupType.ORCID, null);
+
+        assertEquals(DelegateInvitationManager.CreationStatus.SENDER_LOCKED, result.getStatus());
+        assertNull(result.getInvitation());
+        InOrder order = Mockito.inOrder(delegateInvitationDao);
+        order.verify(delegateInvitationDao).lockSender(SENDER);
+        order.verify(delegateInvitationDao).isSenderLocked(SENDER);
+        verify(delegateInvitationDao, never()).findPendingBySenderAndRecipient(SENDER, RECIPIENT);
+        verify(delegateInvitationDao, never()).persist(any(DelegateInvitationEntity.class));
+        verify(delegateInvitationDao, never()).flush();
+        verify(delegateInvitationMessaging, never()).created(any(), any());
+        assertEquals(DelegateInvitationManager.Eligibility.AVAILABLE, delegateInvitationManager.checkEligibility(SENDER, RECIPIENT));
+    }
+
+    @Test
     public void wrongRecipientCannotRespondAndAcceptanceCannotBeReplayed() {
         DelegateInvitationEntity invitation = pendingInvitation(new Date(System.currentTimeMillis() + 60_000));
         when(delegateInvitationDao.findSenderById(42L)).thenReturn(SENDER);
