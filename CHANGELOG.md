@@ -1,3 +1,9 @@
+## v3.26.14 - 2026-12-10
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.13...v3.26.14)
+
+- [#7803](https://github.com/ORCID/ORCID-Source/pull/7803): PD-15146 Allow delegate lookup without checksum validation
+
 ## v3.26.13 - 2026-12-03
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.12...v3.26.13)
