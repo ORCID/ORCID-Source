@@ -27,12 +27,15 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.orcid.core.manager.ProfileEntityCacheManager;
+import org.orcid.jaxb.model.common.AvailableLocales;
 import org.orcid.persistence.dao.DelegateInvitationDao;
 import org.orcid.persistence.dao.GivenPermissionToDao;
 import org.orcid.persistence.dao.NotificationDao;
 import org.orcid.persistence.dao.ProfileDao;
 import org.orcid.persistence.jpa.entities.DelegateInvitationEntity;
 import org.orcid.persistence.jpa.entities.GivenPermissionToEntity;
+import org.orcid.persistence.jpa.entities.NotificationDelegateEntity;
 import org.orcid.persistence.jpa.entities.NotificationEntity;
 import org.orcid.test.DBUnitTest;
 import org.orcid.test.OrcidJUnit4ClassRunner;
@@ -64,6 +67,12 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
 
     @Resource
     private ProfileDao profileDao;
+
+    @Resource
+    private ProfileEntityCacheManager profileEntityCacheManager;
+
+    @Resource(name = "profileEntityManagerV3")
+    private ProfileEntityManager profileEntityManager;
 
     @Resource
     private TransactionTemplate transactionTemplate;
@@ -137,6 +146,35 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
             assertEquals(2, notificationIds().size() - existingNotifications.size());
         } finally {
             executor.shutdownNow();
+        }
+    }
+
+    @Test
+    public void invitationUsesEachProfilesSavedLanguageAfterCacheIsPopulated() {
+        String senderLocale = profileEntityCacheManager.retrieve(SENDER).getLocale();
+        String recipientLocale = profileEntityCacheManager.retrieve(RECIPIENT).getLocale();
+        try {
+            profileEntityManager.updateLocale(SENDER, AvailableLocales.XX);
+            profileEntityManager.updateLocale(RECIPIENT, AvailableLocales.EN);
+            DelegateInvitationManager.CreationResult result = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,
+                    DelegateInvitationEntity.LookupType.ORCID, null);
+            assertEquals(DelegateInvitationManager.CreationStatus.CREATED, result.getStatus());
+            int found = 0;
+            for (Long id : notificationIds()) {
+                if (!existingNotifications.contains(id)) {
+                    NotificationDelegateEntity notification = (NotificationDelegateEntity) notificationDao.find(id);
+                    boolean sender = SENDER.equals(notification.getOrcid());
+                    assertEquals(sender ? "xx" : "en", notification.getLang());
+                    assertEquals(sender, notification.getSubject().contains("XX"));
+                    assertEquals(sender, notification.getBodyText().contains("XX"));
+                    assertEquals(sender, notification.getBodyHtml().contains("XX"));
+                    found++;
+                }
+            }
+            assertEquals(2, found);
+        } finally {
+            profileEntityManager.updateLocale(SENDER, AvailableLocales.valueOf(senderLocale));
+            profileEntityManager.updateLocale(RECIPIENT, AvailableLocales.valueOf(recipientLocale));
         }
     }
 
