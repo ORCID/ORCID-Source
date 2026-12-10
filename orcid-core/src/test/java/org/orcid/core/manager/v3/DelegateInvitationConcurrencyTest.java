@@ -42,6 +42,7 @@ import org.orcid.test.OrcidJUnit4ClassRunner;
 import org.orcid.utils.ExpiringLinkService;
 import org.orcid.utils.ExpiringLinkService.ExpiringLinkType;
 import com.nimbusds.jose.JOSEException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -154,6 +155,12 @@ public class DelegateInvitationConcurrencyTest extends DBUnitTest {
         String senderLocale = profileEntityCacheManager.retrieve(SENDER).getLocale();
         String recipientLocale = profileEntityCacheManager.retrieve(RECIPIENT).getLocale();
         try {
+            new JdbcTemplate(dataSource).update("update profile set last_modified = ? where orcid in (?, ?)",
+                    new java.sql.Timestamp(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)), SENDER, RECIPIENT);
+            profileEntityCacheManager.remove(SENDER);
+            profileEntityCacheManager.remove(RECIPIENT);
+            profileEntityCacheManager.retrieve(SENDER);
+            profileEntityCacheManager.retrieve(RECIPIENT);
             profileEntityManager.updateLocale(SENDER, AvailableLocales.XX);
             profileEntityManager.updateLocale(RECIPIENT, AvailableLocales.EN);
             DelegateInvitationManager.CreationResult result = delegateInvitationManager.createInvitation(SENDER, RECIPIENT,

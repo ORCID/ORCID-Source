@@ -162,7 +162,7 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void revokeBundlesContainPseudoLocaleKeysAndNamePlaceholder() throws Exception {
+    public void revokeBundlesContainPseudoLocaleKeysWithoutParameters() throws Exception {
         Properties english = new Properties();
         try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/notification_delegate_en.properties")) {
             assertNotNull(input);
@@ -183,7 +183,7 @@ public class DelegateInvitationMessagingTest {
                 assertNotNull(input);
                 subjects.load(input);
             }
-            assertEquals(language.toUpperCase(java.util.Locale.ROOT) + " {0}", subjects.getProperty("email.subject.delegate.revoked"));
+            assertEquals("xx".equals(language) ? "X" : language.toUpperCase(java.util.Locale.ROOT), subjects.getProperty("email.subject.delegate.revoked"));
         }
     }
 
