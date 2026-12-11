@@ -35,7 +35,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import static org.junit.Assert.assertEquals;
 
-@RunWith(MockitoJUnitRunner.class)
+@RunWith(OrcidMockitoJUnitRunner.class)
 public class OrcidRedisIndexedSessionRepositoryTest {
 
     private static final String SESSION_ID = "session-1";

@@ -45,4 +45,7 @@ orcid-api-web/.factorypath
 orcid-core/.factorypath
 orcid-integration-test/.factorypath
 env.json
+# Python bytecode, e.g. from running .github/scripts/coverage_report.py locally
+__pycache__/
+*.pyc
 properties/development_oauth.properties
