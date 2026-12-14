@@ -17,9 +17,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.core.MediaType;
 
 import org.apache.commons.codec.binary.Base64;
+import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONException;
 import org.jasypt.exceptions.EncryptionOperationNotPossibleException;
 import org.orcid.core.constants.OrcidOauth2Constants;
 import org.orcid.core.manager.*;
+import org.orcid.core.manager.PasswordResetLinkManager.TokenStatus;
 import org.orcid.core.manager.v3.ProfileEntityManager;
 import org.orcid.core.manager.v3.ProfileHistoryEventManager;
 import org.orcid.core.manager.v3.read_only.EmailManagerReadOnly;
@@ -110,6 +113,9 @@ public class PasswordResetController extends BaseController {
 
     @Resource
     private RedisClient redisClient;
+
+    @Resource
+    private org.orcid.core.manager.PasswordResetLinkManager passwordResetLinkManager;
 
     private static final List<String> RESET_PASSWORD_PARAMS_WHITELIST = Arrays.asList("_");
 
@@ -261,10 +267,22 @@ public class PasswordResetController extends BaseController {
 
     @RequestMapping(value = "/reset-password-email/{encryptedEmail}", method = RequestMethod.GET)
     public ModelAndView resetPasswordEmail(HttpServletRequest request, @PathVariable("encryptedEmail") String encryptedEmail) {
-        PasswordResetToken passwordResetToken = buildResetTokenFromEncryptedLink(encryptedEmail);
-        if (isTokenExpired(passwordResetToken)) {
-            return new ModelAndView("redirect:" + calculateRedirectUrl("/reset-password?expired=true"));
+        ExpiringLinkService.VerificationResult verificationResult = expiringLinkService.verifyToken(encryptedEmail);
+        if (verificationResult.getClaims() != null && isPasswordResetPurpose(verificationResult.getClaims())) {
+            return resetPasswordPage();
         }
+        try {
+            PasswordResetToken passwordResetToken = buildResetTokenFromEncryptedLink(encryptedEmail);
+            if (isTokenExpired(passwordResetToken)) {
+                return new ModelAndView("redirect:" + calculateRedirectUrl("/reset-password?expired=true"));
+            }
+        } catch (EncryptionOperationNotPossibleException e) {
+            // Let the Angular token resolver render the normal invalid-link panel.
+        }
+        return resetPasswordPage();
+    }
+
+    private ModelAndView resetPasswordPage() {
         ModelAndView result = new ModelAndView("password_one_time_reset");
         result.addObject("noIndex", true);
         return result;
@@ -311,14 +329,23 @@ public class PasswordResetController extends BaseController {
         ExpiringLinkService.VerificationResult verificationResult = expiringLinkService.verifyToken(token);
         
         if (verificationResult.getStatus() == ExpiringLinkService.VerificationStatus.VALID) {
+            if (!isPasswordResetPurpose(verificationResult.getClaims())) {
+                oneTimeResetPasswordForm.getErrors().add("invalidPasswordResetToken");
+                return oneTimeResetPasswordForm;
+            }
             orcid = verificationResult.getClaims().getSubject();
-            String error = validateLatestResetTokenEntry(orcid, token);
+            String error = validateLatestResetTokenEntry(orcid, token, verificationResult.getClaims());
             if (error != null) {
                 oneTimeResetPasswordForm.getErrors().add(error);
                 return oneTimeResetPasswordForm;
             }
         } else if (verificationResult.getStatus() == ExpiringLinkService.VerificationStatus.EXPIRED) {
-            oneTimeResetPasswordForm.getErrors().add("expiredPasswordResetToken");
+            if (verificationResult.getClaims() == null || isPasswordResetPurpose(verificationResult.getClaims())) {
+                oneTimeResetPasswordForm.getErrors().add("expiredPasswordResetToken");
+                oneTimeResetPasswordForm.setCanResend(canResend(token, verificationResult));
+            } else {
+                oneTimeResetPasswordForm.getErrors().add("invalidPasswordResetToken");
+            }
             return oneTimeResetPasswordForm;
         } else {
             oneTimeResetPasswordForm.getErrors().add("invalidPasswordResetToken");
@@ -368,7 +395,20 @@ public class PasswordResetController extends BaseController {
             return oneTimeResetPasswordForm;
         }
 
-        profileEntityManager.updatePassword(orcid, oneTimeResetPasswordForm.getNewPassword().getValue());
+        boolean versionedResetToken = isVersionedPasswordResetToken(verificationResult.getClaims());
+        if (versionedResetToken) {
+            final String resetOrcid = orcid;
+            final String newPassword = oneTimeResetPasswordForm.getNewPassword().getValue();
+            boolean consumed = passwordResetLinkManager.consumeLatestToken(resetOrcid, token,
+                    () -> profileEntityManager.updatePassword(resetOrcid, newPassword));
+            if (!consumed) {
+                TokenStatus tokenStatus = passwordResetLinkManager.getTokenStatus(orcid, token);
+                oneTimeResetPasswordForm.getErrors().add(tokenStatus == TokenStatus.USED ? "alreadyUsedPasswordResetToken" : "expiredPasswordResetToken");
+                return oneTimeResetPasswordForm;
+            }
+        } else {
+            profileEntityManager.updatePassword(orcid, oneTimeResetPasswordForm.getNewPassword().getValue());
+        }
         sessionRepository.evictSessionsForOrcid(orcid);
         //send the security notification email on change password
         if(Features.SEND_EMAIL_ON_RESET_PASSWORD.isActive()) {
@@ -378,7 +418,9 @@ public class PasswordResetController extends BaseController {
         profileEntityManager.resetSigninLock(orcid);
         profileEntityCacheManager.remove(orcid);
 
-        markResetTokenAsUsed(orcid, token, verificationResult);
+        if (!versionedResetToken) {
+            markResetTokenAsUsed(orcid, token, verificationResult);
+        }
 
         String redirectUrl = calculateRedirectUrl(request, response, false);
         oneTimeResetPasswordForm.setSuccessRedirectLocation(redirectUrl);
@@ -397,14 +439,23 @@ public class PasswordResetController extends BaseController {
         ExpiringLinkService.VerificationResult verificationResult = expiringLinkService.verifyToken(token);
         
         if (verificationResult.getStatus() == ExpiringLinkService.VerificationStatus.VALID) {
+            if (!isPasswordResetPurpose(verificationResult.getClaims())) {
+                oneTimeResetPasswordForm.getErrors().add("invalidPasswordResetToken");
+                return oneTimeResetPasswordForm;
+            }
             String orcid = verificationResult.getClaims().getSubject();
-            String error = validateLatestResetTokenEntry(orcid, token);
+            String error = validateLatestResetTokenEntry(orcid, token, verificationResult.getClaims());
             if (error != null) {
                 oneTimeResetPasswordForm.getErrors().add(error);
             }
             return oneTimeResetPasswordForm;
         } else if (verificationResult.getStatus() == ExpiringLinkService.VerificationStatus.EXPIRED) {
-            oneTimeResetPasswordForm.getErrors().add("expiredPasswordResetToken");
+            if (verificationResult.getClaims() == null || isPasswordResetPurpose(verificationResult.getClaims())) {
+                oneTimeResetPasswordForm.getErrors().add("expiredPasswordResetToken");
+                oneTimeResetPasswordForm.setCanResend(canResend(token, verificationResult));
+            } else {
+                oneTimeResetPasswordForm.getErrors().add("invalidPasswordResetToken");
+            }
             return oneTimeResetPasswordForm;
         } else {
             oneTimeResetPasswordForm.getErrors().add("invalidPasswordResetToken");
@@ -419,7 +470,52 @@ public class PasswordResetController extends BaseController {
      *
      * @return the error to report, or null when the token is the latest one and has not been used yet
      */
-    private String validateLatestResetTokenEntry(String orcid, String token) {
+    @RequestMapping(value = "/reset-password-email-resend.json", method = RequestMethod.POST)
+    public @ResponseBody Map<String, String> resendPasswordResetEmail(@RequestBody Map<String, String> request) {
+        String token = request == null ? null : request.get("token");
+        if (PojoUtil.isEmpty(token)) {
+            return resendResponse("unavailable");
+        }
+
+        ExpiringLinkService.VerificationResult verificationResult = expiringLinkService.verifyToken(token);
+        if (verificationResult.getStatus() != ExpiringLinkService.VerificationStatus.EXPIRED || verificationResult.getClaims() == null
+                || !isPasswordResetPurpose(verificationResult.getClaims()) || !isVersionedPasswordResetToken(verificationResult.getClaims())) {
+            return resendResponse("unavailable");
+        }
+
+        String orcid = verificationResult.getClaims().getSubject();
+        try {
+            if (passwordResetLinkManager.getTokenStatus(orcid, token) != TokenStatus.ACTIVE) {
+                return resendResponse("unavailable");
+            }
+            List<String> recipients = readPasswordResetRecipients(verificationResult.getClaims());
+            if (recipients.isEmpty()) {
+                return resendResponse("unavailable");
+            }
+            return resendResponse(recordEmailSender.resendPasswordResetEmail(orcid, token, recipients) ? "sent" : "error");
+        } catch (Exception e) {
+            LOGGER.error("Password reset: unable to resend password reset link for '{}'", orcid, e);
+            return resendResponse("error");
+        }
+    }
+
+    private Map<String, String> resendResponse(String status) {
+        return java.util.Collections.singletonMap("status", status);
+    }
+
+    private String validateLatestResetTokenEntry(String orcid, String token, com.nimbusds.jwt.JWTClaimsSet claims) {
+        if (isVersionedPasswordResetToken(claims)) {
+            try {
+                TokenStatus status = passwordResetLinkManager.getTokenStatus(orcid, token);
+                if (status == TokenStatus.ACTIVE) {
+                    return null;
+                }
+                return status == TokenStatus.USED ? "alreadyUsedPasswordResetToken" : "expiredPasswordResetToken";
+            } catch (Exception e) {
+                LOGGER.error("Password reset: unable to validate durable reset-link state for '{}'", orcid, e);
+                return "expiredPasswordResetToken";
+            }
+        }
         PasswordResetTokenEntry entry = PasswordResetTokenEntry.parse(redisClient.get(PasswordResetTokenEntry.redisKey(orcid)));
         if (entry == null || !token.equals(entry.getToken())) {
             // The link was superseded by a newer one, or the entry is already gone
@@ -429,6 +525,54 @@ public class PasswordResetController extends BaseController {
             return "alreadyUsedPasswordResetToken";
         }
         return null;
+    }
+
+    private boolean canResend(String token, ExpiringLinkService.VerificationResult verificationResult) {
+        if (verificationResult.getStatus() != ExpiringLinkService.VerificationStatus.EXPIRED || verificationResult.getClaims() == null
+                || !isPasswordResetPurpose(verificationResult.getClaims()) || !isVersionedPasswordResetToken(verificationResult.getClaims())) {
+            return false;
+        }
+        String orcid = verificationResult.getClaims().getSubject();
+        try {
+            return passwordResetLinkManager.getTokenStatus(orcid, token) == TokenStatus.ACTIVE
+                    && !readPasswordResetRecipients(verificationResult.getClaims()).isEmpty();
+        } catch (Exception e) {
+            LOGGER.error("Password reset: unable to determine resend eligibility for '{}'", orcid, e);
+            return false;
+        }
+    }
+
+    private boolean isPasswordResetPurpose(com.nimbusds.jwt.JWTClaimsSet claims) {
+        return claims != null && ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET.name().equals(claims.getClaim("type"));
+    }
+
+    private boolean isVersionedPasswordResetToken(com.nimbusds.jwt.JWTClaimsSet claims) {
+        if (!isPasswordResetPurpose(claims)) {
+            return false;
+        }
+        Object version = claims.getClaim(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM);
+        return version instanceof Number && ((Number) version).intValue() == ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION;
+    }
+
+    private List<String> readPasswordResetRecipients(com.nimbusds.jwt.JWTClaimsSet claims) {
+        Object encryptedRecipients = claims.getClaim(ExpiringLinkService.PASSWORD_RESET_RECIPIENTS_CLAIM);
+        if (!(encryptedRecipients instanceof String)) {
+            return java.util.Collections.emptyList();
+        }
+        try {
+            JSONArray recipients = new JSONArray(encryptionManager.decryptForExternalUse((String) encryptedRecipients));
+            List<String> result = new ArrayList<String>();
+            for (int i = 0; i < recipients.length(); i++) {
+                String recipient = recipients.getString(i);
+                if (!PojoUtil.isEmpty(recipient)) {
+                    result.add(recipient);
+                }
+            }
+            return result;
+        } catch (JSONException | EncryptionOperationNotPossibleException e) {
+            LOGGER.warn("Password reset: could not read encrypted recipient snapshot");
+            return java.util.Collections.emptyList();
+        }
     }
 
     /**

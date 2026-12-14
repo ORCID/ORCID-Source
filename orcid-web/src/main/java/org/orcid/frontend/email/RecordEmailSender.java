@@ -10,10 +10,12 @@ import java.util.Map;
 
 import jakarta.annotation.Resource;
 
+import org.codehaus.jettison.json.JSONArray;
 import org.apache.commons.lang3.LocaleUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.orcid.core.constants.EmailConstants;
 import org.orcid.core.manager.EncryptionManager;
+import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.core.manager.ProfileEntityCacheManager;
 import org.orcid.core.manager.TemplateManager;
 import org.orcid.core.manager.impl.OrcidUrlManager;
@@ -47,6 +49,8 @@ import org.springframework.web.util.HtmlUtils;
 
 @Component
 public class RecordEmailSender {
+
+    private static final int MAX_PASSWORD_RESET_URL_LENGTH = 8192;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RecordEmailSender.class);
 
@@ -110,6 +114,9 @@ public class RecordEmailSender {
 
     @Resource
     private RedisClient redisClient;
+
+    @Resource
+    private PasswordResetLinkManager passwordResetLinkManager;
 
     public void sendWelcomeEmail(String userOrcid, String email) {
         ProfileEntity profileEntity = profileEntityCacheManager.retrieve(userOrcid);
@@ -271,6 +278,58 @@ public class RecordEmailSender {
     }
 
     public void sendPasswordResetEmail(String submittedEmail, String userOrcid) {
+        Collection<String> recipients = buildPasswordResetRecipients(submittedEmail, userOrcid);
+        String token = issuePasswordResetToken(userOrcid, recipients, null);
+        sendPasswordResetEmail(userOrcid, recipients, token);
+    }
+
+    public boolean resendPasswordResetEmail(String userOrcid, String currentToken, Collection<String> recipients) {
+        if (recipients == null || recipients.isEmpty()) {
+            return false;
+        }
+        String token = issuePasswordResetToken(userOrcid, recipients, currentToken);
+        if (token == null) {
+            return false;
+        }
+        return sendPasswordResetEmail(userOrcid, recipients, token);
+    }
+
+    private String issuePasswordResetToken(String userOrcid, Collection<String> recipients, String currentToken) {
+        Map<String, Object> claims = new HashMap<String, Object>();
+        claims.put(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM, ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION);
+        if (recipients != null) {
+            JSONArray recipientSnapshot = new JSONArray();
+            for (String recipient : recipients) {
+                recipientSnapshot.put(recipient);
+            }
+            claims.put(ExpiringLinkService.PASSWORD_RESET_RECIPIENTS_CLAIM,
+                    encryptionManager.encryptForExternalUse(recipientSnapshot.toString()));
+        }
+
+        try {
+            PasswordResetLinkManager.TokenFactory tokenFactory = () -> {
+                String token = expiringLinkService.generateExpiringToken(userOrcid, jwtExpirationInMinutes,
+                        ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET, claims);
+                String resetUrl = orcidUrlManager.getBaseUrl() + "/reset-password-email/" + token;
+                if (resetUrl.length() > MAX_PASSWORD_RESET_URL_LENGTH) {
+                    throw new IllegalStateException("Password reset link exceeds the supported URL length");
+                }
+                return token;
+            };
+            String token = currentToken == null ? passwordResetLinkManager.issueLatestToken(userOrcid, tokenFactory)
+                    : passwordResetLinkManager.issueLatestTokenIfCurrent(userOrcid, currentToken, tokenFactory);
+            if (token != null) {
+                redisClient.set(PasswordResetTokenEntry.redisKey(userOrcid), new PasswordResetTokenEntry(token, false).serialize(),
+                        (int) (jwtExpirationInMinutes * 60));
+            }
+            return token;
+        } catch (com.nimbusds.jose.JOSEException e) {
+            LOGGER.error("Failed to generate password reset token", e);
+            throw new RuntimeException("Password reset token generation failed", e);
+        }
+    }
+
+    private boolean sendPasswordResetEmail(String userOrcid, Collection<String> recipients, String token) {
         ProfileEntity record = profileEntityCacheManager.retrieve(userOrcid);
         Locale locale = getUserLocaleFromProfileEntity(record);
 
@@ -280,24 +339,11 @@ public class RecordEmailSender {
         templateParams.put("subject", verifyEmailUtils.getSubject("email.subject.reset", getUserLocaleFromProfileEntity(record)));
         templateParams.put("baseUri", orcidUrlManager.getBaseUrl());
         templateParams.put("baseUriHttp", orcidUrlManager.getBaseUriHttp());
-        // Mint the token and record it as the only redeemable one for this record before sending
-        // anything. The fan out below is one network round trip per recipient, so the link has to
-        // be redeemable by the time the first message lands; overwriting the entry is also what
-        // invalidates every previously issued link.
-        String token;
-        try {
-            token = expiringLinkService.generateExpiringToken(userOrcid, jwtExpirationInMinutes, ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET);
-            redisClient.set(PasswordResetTokenEntry.redisKey(userOrcid), new PasswordResetTokenEntry(token, false).serialize(), (int) (jwtExpirationInMinutes * 60));
-        } catch (com.nimbusds.jose.JOSEException e) {
-            LOGGER.error("Failed to generate password reset token", e);
-            throw new RuntimeException("Password reset token generation failed", e);
-        }
         String resetUrl = orcidUrlManager.getBaseUrl() + "/reset-password-email/" + token;
         templateParams.put("passwordResetUrl", resetUrl);
         verifyEmailUtils.addMessageParams(templateParams, locale);
 
         String subject = verifyEmailUtils.getSubject("email.subject.reset", locale);
-        Collection<String> recipients = buildPasswordResetRecipients(submittedEmail, userOrcid);
         // Rendered once for the whole request: only the recipient's own address differs between
         // copies, and it is substituted below. Rendering also stays outside the per-recipient
         // catch, because a broken template fails for every recipient alike and swallowing that
@@ -330,6 +376,7 @@ public class RecordEmailSender {
         } else {
             LOGGER.info("Password reset: reset link for '{}' accepted for {} of {} recipients", new Object[] { userOrcid, accepted, recipients.size() });
         }
+        return accepted > 0;
     }
 
     /**
