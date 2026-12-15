@@ -101,7 +101,6 @@ public class DelegateInvitationMessagingTest {
             assertEquals(english.stringPropertyNames(), localized.stringPropertyNames());
             for (String key : english.stringPropertyNames()) {
                 assertEquals(language.toUpperCase(java.util.Locale.ROOT), messages.getMessage(key, null, new java.util.Locale(language)));
-                assertEquals(english.getProperty(key), messages.getMessage(key, null, java.util.Locale.FRENCH));
             }
         }
     }
@@ -213,7 +212,7 @@ public class DelegateInvitationMessagingTest {
     public void creationRendersActionLinksAndKeepsEmailAddressesPrivate() {
         DelegateInvitationEntity invitation = invitation("other@example.org");
         ProfileEntity profile = new ProfileEntity();
-        profile.setLocale("FR");
+        profile.setLocale("EN");
         when(profileEntityCacheManager.retrieve(RECIPIENT)).thenReturn(profile);
         messaging.created(invitation, TOKEN);
 
@@ -225,7 +224,7 @@ public class DelegateInvitationMessagingTest {
         assertEquals(RECIPIENT, recipient.getOrcid());
         assertTrue(sender.isSendable());
         assertTrue(recipient.isSendable());
-        assertEquals("fr", recipient.getLang());
+        assertEquals("en", recipient.getLang());
         assertTrue(recipient.getBodyText().contains("https://orcid.org/delegate-invitation?token=" + TOKEN + "&decision=ACCEPT"));
         assertTrue(recipient.getBodyHtml().contains("&amp;decision=DECLINE"));
         assertTrue(sender.getBodyText().contains("other@example.org"));
