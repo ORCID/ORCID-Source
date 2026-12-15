@@ -18,7 +18,6 @@ import jakarta.ws.rs.core.MediaType;
 
 import org.apache.commons.codec.binary.Base64;
 import org.codehaus.jettison.json.JSONArray;
-import org.codehaus.jettison.json.JSONException;
 import org.jasypt.exceptions.EncryptionOperationNotPossibleException;
 import org.orcid.core.constants.OrcidOauth2Constants;
 import org.orcid.core.manager.*;
@@ -477,7 +476,13 @@ public class PasswordResetController extends BaseController {
             return resendResponse("unavailable");
         }
 
-        ExpiringLinkService.VerificationResult verificationResult = expiringLinkService.verifyToken(token);
+        ExpiringLinkService.VerificationResult verificationResult;
+        try {
+            verificationResult = expiringLinkService.verifyToken(token);
+        } catch (Exception e) {
+            LOGGER.error("Password reset: unable to verify token for resend", e);
+            return resendResponse("error");
+        }
         if (verificationResult.getStatus() != ExpiringLinkService.VerificationStatus.EXPIRED || verificationResult.getClaims() == null
                 || !isPasswordResetPurpose(verificationResult.getClaims()) || !isVersionedPasswordResetToken(verificationResult.getClaims())) {
             return resendResponse("unavailable");
@@ -492,7 +497,7 @@ public class PasswordResetController extends BaseController {
             if (recipients.isEmpty()) {
                 return resendResponse("unavailable");
             }
-            return resendResponse(recordEmailSender.resendPasswordResetEmail(orcid, token, recipients) ? "sent" : "error");
+            return resendResponse(recordEmailSender.resendPasswordResetEmail(orcid, token, recipients) ? "sent" : "unavailable");
         } catch (Exception e) {
             LOGGER.error("Password reset: unable to resend password reset link for '{}'", orcid, e);
             return resendResponse("error");
@@ -569,8 +574,8 @@ public class PasswordResetController extends BaseController {
                 }
             }
             return result;
-        } catch (JSONException | EncryptionOperationNotPossibleException e) {
-            LOGGER.warn("Password reset: could not read encrypted recipient snapshot");
+        } catch (Exception e) {
+            LOGGER.warn("Password reset: could not read encrypted recipient snapshot", e);
             return java.util.Collections.emptyList();
         }
     }

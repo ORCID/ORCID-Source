@@ -8,8 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Date;
-
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -44,32 +42,46 @@ public class PasswordResetLinkManagerImplTest {
     }
 
     @Test
-    public void issueLatestTokenIfCurrentSupersedesAndConsumesOnlyOnce() throws Exception {
+    public void issueLatestTokenIfCurrentAllowsImmediateSubsequentResend() throws Exception {
         PasswordResetLinkEntity latest = new PasswordResetLinkEntity();
         latest.setTokenFingerprint("old-fingerprint");
         when(passwordResetLinkDao.findForUpdate("orcid")).thenReturn(latest);
         when(encryptionManager.sha256Hash("old-token")).thenReturn("old-fingerprint");
-        when(encryptionManager.sha256Hash("new-token")).thenReturn("new-fingerprint");
+        when(encryptionManager.sha256Hash("replacement-token")).thenReturn("replacement-fingerprint");
+        when(encryptionManager.sha256Hash("next-token")).thenReturn("next-fingerprint");
 
-        String replacement = passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "old-token", () -> "new-token");
+        String replacement = passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "old-token", () -> "replacement-token");
 
-        assertEquals("new-token", replacement);
-        assertEquals("new-fingerprint", latest.getTokenFingerprint());
-        assertTrue("Resend time is retained with the latest marker", latest.getLastResendAt() != null);
+        assertEquals("replacement-token", replacement);
+        assertEquals("replacement-fingerprint", latest.getTokenFingerprint());
+
+        String next = passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "replacement-token", () -> "next-token");
+
+        assertEquals("next-token", next);
+        assertEquals("next-fingerprint", latest.getTokenFingerprint());
     }
 
     @Test
-    public void issueLatestTokenIfCurrentRejectsSupersededOrRecentlyResentToken() throws Exception {
+    public void issueLatestTokenIfCurrentRejectsSupersededOrUsedToken() throws Exception {
         PasswordResetLinkEntity latest = new PasswordResetLinkEntity();
         latest.setTokenFingerprint("newer-fingerprint");
         when(passwordResetLinkDao.findForUpdate("orcid")).thenReturn(latest);
         when(encryptionManager.sha256Hash("old-token")).thenReturn("old-fingerprint");
 
-        assertNull(passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "old-token", () -> "replacement"));
+        final boolean[] tokenFactoryCalled = new boolean[1];
+        assertNull(passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "old-token", () -> {
+            tokenFactoryCalled[0] = true;
+            return "replacement";
+        }));
+        assertFalse(tokenFactoryCalled[0]);
 
         latest.setTokenFingerprint("old-fingerprint");
-        latest.setLastResendAt(new Date());
-        assertNull(passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "old-token", () -> "replacement"));
+        latest.setUsed(true);
+        assertNull(passwordResetLinkManager.issueLatestTokenIfCurrent("orcid", "old-token", () -> {
+            tokenFactoryCalled[0] = true;
+            return "replacement";
+        }));
+        assertFalse(tokenFactoryCalled[0]);
         verify(passwordResetLinkDao, never()).saveLatest("orcid", "replacement");
     }
 

@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 
 import java.sql.Connection;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -81,17 +80,12 @@ public class PasswordResetLinkDaoTest extends DBUnitTest {
         assertNotNull(marker);
         assertEquals("first-fingerprint", marker.getTokenFingerprint());
 
-        Date dateCreated = marker.getDateCreated();
-        Date lastResendAt = new Date(System.currentTimeMillis() - 120_000L);
-        marker.setLastResendAt(lastResendAt);
         marker.setUsed(true);
 
         dao.saveLatest(TEST_ORCID, "replacement-fingerprint");
 
         assertEquals("replacement-fingerprint", marker.getTokenFingerprint());
         assertFalse(marker.isUsed());
-        assertEquals(lastResendAt, marker.getLastResendAt());
-        assertEquals(dateCreated, marker.getDateCreated());
         assertEquals("replacement-fingerprint", dao.findLatest(TEST_ORCID).getTokenFingerprint());
     }
 

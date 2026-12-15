@@ -291,7 +291,8 @@ public class RecordEmailSender {
         if (token == null) {
             return false;
         }
-        return sendPasswordResetEmail(userOrcid, recipients, token);
+        sendPasswordResetEmail(userOrcid, recipients, token);
+        return true;
     }
 
     private String issuePasswordResetToken(String userOrcid, Collection<String> recipients, String currentToken) {
@@ -321,6 +322,8 @@ public class RecordEmailSender {
             if (token != null) {
                 redisClient.set(PasswordResetTokenEntry.redisKey(userOrcid), new PasswordResetTokenEntry(token, false).serialize(),
                         (int) (jwtExpirationInMinutes * 60));
+            } else {
+                LOGGER.info("Password reset: new link was not issued for '{}' because the current link is no longer eligible for resend", userOrcid);
             }
             return token;
         } catch (com.nimbusds.jose.JOSEException e) {
@@ -329,7 +332,7 @@ public class RecordEmailSender {
         }
     }
 
-    private boolean sendPasswordResetEmail(String userOrcid, Collection<String> recipients, String token) {
+    private void sendPasswordResetEmail(String userOrcid, Collection<String> recipients, String token) {
         ProfileEntity record = profileEntityCacheManager.retrieve(userOrcid);
         Locale locale = getUserLocaleFromProfileEntity(record);
 
@@ -363,6 +366,9 @@ public class RecordEmailSender {
             try {
                 if (mailgunManager.sendEmail(EmailConstants.DO_NOT_REPLY_NOTIFY_ORCID_ORG, recipient, subject, body, htmlBody)) {
                     accepted++;
+                } else {
+                    failed++;
+                    LOGGER.warn("Password reset: mail service did not accept reset link for '{}' to one of its recipients", userOrcid);
                 }
             } catch (Exception e) {
                 // The token is already redeemable, so one bad recipient must not deny the rest
@@ -371,12 +377,15 @@ public class RecordEmailSender {
                 LOGGER.warn("Password reset: failed to send reset link for '" + userOrcid + "' to one of its recipients", e);
             }
         }
-        if (!recipients.isEmpty() && failed == recipients.size()) {
-            LOGGER.error("Password reset: could not send the reset link for '{}' to any of its {} recipients", userOrcid, recipients.size());
+        if (!recipients.isEmpty() && accepted == 0) {
+            LOGGER.error("Password reset: no reset-link emails were accepted for '{}' ({} failed of {} recipients)", userOrcid, failed,
+                    recipients.size());
+        } else if (failed > 0) {
+            LOGGER.warn("Password reset: reset-link emails were accepted for '{}' to {} of {} recipients ({} failed)", userOrcid,
+                    accepted, recipients.size(), failed);
         } else {
             LOGGER.info("Password reset: reset link for '{}' accepted for {} of {} recipients", new Object[] { userOrcid, accepted, recipients.size() });
         }
-        return accepted > 0;
     }
 
     /**

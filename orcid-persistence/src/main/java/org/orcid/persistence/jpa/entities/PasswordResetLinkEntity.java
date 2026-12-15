@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.util.Date;
 
 @Entity
 @Table(name = "password_reset_link")
@@ -15,7 +14,6 @@ public class PasswordResetLinkEntity extends BaseEntity<String> {
     private String orcid;
     private String tokenFingerprint;
     private boolean used;
-    private Date lastResendAt;
 
     @Override
     @Id
@@ -44,14 +42,5 @@ public class PasswordResetLinkEntity extends BaseEntity<String> {
 
     public void setUsed(boolean used) {
         this.used = used;
-    }
-
-    @Column(name = "last_resend_at")
-    public Date getLastResendAt() {
-        return lastResendAt;
-    }
-
-    public void setLastResendAt(Date lastResendAt) {
-        this.lastResendAt = lastResendAt;
     }
 }

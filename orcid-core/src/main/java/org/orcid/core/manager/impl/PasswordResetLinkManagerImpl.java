@@ -1,7 +1,6 @@
 package org.orcid.core.manager.impl;
 
 import java.security.NoSuchAlgorithmException;
-import java.util.Date;
 
 import com.nimbusds.jose.JOSEException;
 import jakarta.annotation.Resource;
@@ -10,13 +9,15 @@ import org.orcid.core.manager.EncryptionManager;
 import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.persistence.dao.PasswordResetLinkDao;
 import org.orcid.persistence.jpa.entities.PasswordResetLinkEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class PasswordResetLinkManagerImpl implements PasswordResetLinkManager {
 
-    private static final long RESEND_COOLDOWN_MILLIS = 60_000L;
+    private static final Logger LOGGER = LoggerFactory.getLogger(PasswordResetLinkManagerImpl.class);
 
     @Resource
     private PasswordResetLinkDao passwordResetLinkDao;
@@ -36,17 +37,20 @@ public class PasswordResetLinkManagerImpl implements PasswordResetLinkManager {
     @Transactional
     public String issueLatestTokenIfCurrent(String orcid, String currentToken, TokenFactory tokenFactory) throws JOSEException {
         PasswordResetLinkEntity latest = passwordResetLinkDao.findForUpdate(orcid);
-        if (latest == null || latest.isUsed() || !fingerprint(currentToken).equals(latest.getTokenFingerprint())) {
+        if (latest == null) {
+            LOGGER.info("Password reset: resend was rejected for '{}' because no latest-link marker exists", orcid);
             return null;
         }
-        Date lastResendAt = latest.getLastResendAt();
-        if (lastResendAt != null && System.currentTimeMillis() - lastResendAt.getTime() < RESEND_COOLDOWN_MILLIS) {
+        if (latest.isUsed()) {
+            LOGGER.info("Password reset: resend was rejected for '{}' because the latest link was already used", orcid);
             return null;
         }
-
+        if (!fingerprint(currentToken).equals(latest.getTokenFingerprint())) {
+            LOGGER.info("Password reset: resend was rejected for '{}' because the submitted link is no longer latest", orcid);
+            return null;
+        }
         String token = tokenFactory.create();
         latest.setTokenFingerprint(fingerprint(token));
-        latest.setLastResendAt(new Date());
         return token;
     }
 

@@ -486,6 +486,51 @@ public class PasswordResetControllerTest {
     }
 
     @Test
+    public void resendPasswordResetEmailReturnsUnavailableWhenLatestLinkRecheckRejectsIssuance() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+        when(passwordResetLinkManager.getTokenStatus(ORCID, token)).thenReturn(TokenStatus.ACTIVE);
+        when(encryptionManager.decryptForExternalUse("cipher")).thenReturn("[\"removed@test.orcid.org\"]");
+        when(recordEmailSender.resendPasswordResetEmail(eq(ORCID), eq(token), any())).thenReturn(false);
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("unavailable", response.get("status"));
+    }
+
+    @Test
+    public void resendPasswordResetEmailReturnsErrorWhenTokenVerificationThrows() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token)).thenThrow(new IllegalStateException("verification unavailable"));
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("error", response.get("status"));
+        verifyNoInteractions(passwordResetLinkManager, encryptionManager, recordEmailSender);
+    }
+
+    @Test
+    public void resendPasswordResetEmailTreatsRecipientSnapshotFailureAsUnavailable() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+        when(passwordResetLinkManager.getTokenStatus(ORCID, token)).thenReturn(TokenStatus.ACTIVE);
+        when(encryptionManager.decryptForExternalUse("cipher")).thenThrow(new IllegalStateException("decryption unavailable"));
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("unavailable", response.get("status"));
+        verifyNoInteractions(recordEmailSender);
+    }
+
+    @Test
     public void submitPasswordEmailValidatePasswordLegacyTokenReturnsInvalidError() {
         when(expiringLinkService.verifyToken("legacy")).thenReturn(ExpiringLinkService.VerificationResult.invalid());
         OneTimeResetPasswordForm form = new OneTimeResetPasswordForm();

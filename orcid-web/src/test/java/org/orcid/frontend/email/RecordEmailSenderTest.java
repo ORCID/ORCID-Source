@@ -522,6 +522,31 @@ public class RecordEmailSenderTest {
     }
 
     @Test
+    public void testResendPasswordResetEmailConfirmsWhenMailgunRejectsEveryRecipient() {
+        String userOrcid = "0000-0000-0000-0003";
+        when(mockMailGunManager.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(false);
+
+        boolean sent = recordEmailSender.resendPasswordResetEmail(userOrcid, "expired.jwt",
+                java.util.Arrays.asList("removed@test.orcid.org", "current@test.orcid.org"));
+
+        assertTrue(sent);
+        verify(mockMailGunManager, times(2)).sendEmail(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    public void testResendPasswordResetEmailConfirmsWhenMailgunThrowsForEveryRecipient() {
+        String userOrcid = "0000-0000-0000-0003";
+        List<String> recipients = java.util.Arrays.asList("removed@test.orcid.org", "current@test.orcid.org");
+        doThrow(new RuntimeException("mail service unavailable")).when(mockMailGunManager).sendEmail(anyString(), anyString(), anyString(), anyString(),
+                anyString());
+
+        boolean sent = recordEmailSender.resendPasswordResetEmail(userOrcid, "expired.jwt", recipients);
+
+        assertTrue(sent);
+        verify(mockMailGunManager, times(2)).sendEmail(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
     public void testResetEmail_capsRecipients() throws Exception {
         String userOrcid = "0000-0000-0000-0003";
         String submitted = "primary@test.orcid.org";
