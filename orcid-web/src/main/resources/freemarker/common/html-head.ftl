@@ -73,6 +73,15 @@
         </#if>
     </script>
 
+    <#-- Consent manager: CookieYes when COOKIE_YES_CONSENT is on, OneTrust otherwise (rollback). -->
+    <@orcid.checkFeatureStatus featureName='COOKIE_YES_CONSENT'>
+    <script
+            id="cookieyes"
+            type="text/javascript"
+            src="https://cdn-cookieyes.com/client_data/4ac8137b2f99bb16ed1b003dee17e9ab/script.js"
+    ></script>
+    </@orcid.checkFeatureStatus>
+    <@orcid.checkFeatureStatus featureName='COOKIE_YES_CONSENT' enabled=false>
     <script
             type="text/javascript"
             src="https://cdn.cookielaw.org/consent/5a6d60d3-b085-4e48-8afa-d707c7afc419/OtAutoBlock.js"
@@ -87,6 +96,7 @@
     <script type="text/javascript">
         function OptanonWrapper() {}
     </script>
+    </@orcid.checkFeatureStatus>
 
     <#include "/macros/orcid_ga.ftl">
 
