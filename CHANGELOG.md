@@ -1,3 +1,9 @@
+## v3.27.3 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.2...v3.27.3)
+
+- [#7809](https://github.com/ORCID/ORCID-Source/pull/7809): PD-14787 Include all organizations in funding search
+
 ## v3.27.2 - 2026-12-16
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.1...v3.27.2)
