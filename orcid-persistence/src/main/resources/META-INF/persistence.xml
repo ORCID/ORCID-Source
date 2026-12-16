@@ -15,6 +15,7 @@
         <class>org.orcid.persistence.jpa.entities.GivenPermissionByEntity</class>
         <class>org.orcid.persistence.jpa.entities.GivenPermissionToEntity</class>
         <class>org.orcid.persistence.jpa.entities.DelegateInvitationEntity</class>
+        <class>org.orcid.persistence.jpa.entities.PasswordResetLinkEntity</class>
         <class>org.orcid.persistence.jpa.entities.IdentityProviderEntity</class>
         <class>org.orcid.persistence.jpa.entities.IdentityProviderNameEntity</class>
         <class>org.orcid.persistence.jpa.entities.MinimizedWorkEntity</class>
