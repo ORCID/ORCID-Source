@@ -1,6 +1,7 @@
 package org.orcid.utils;
 
 import org.apache.commons.lang.StringUtils;
+
 import java.nio.charset.StandardCharsets;
 
 import com.nimbusds.jose.*;
@@ -13,17 +14,23 @@ import org.slf4j.LoggerFactory;
 
 import java.text.ParseException;
 import java.util.Date;
+import java.util.Map;
+import java.util.UUID;
 
 
 public class ExpiringLinkService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ExpiringLinkService.class);
+
+    public static final String PASSWORD_RESET_VERSION_CLAIM = "passwordResetVersion";
+    public static final String PASSWORD_RESET_RECIPIENTS_CLAIM = "passwordResetRecipients";
+    public static final int PASSWORD_RESET_TOKEN_VERSION = 2;
 
     private final JWSSigner signer;
     private final JWSVerifier verifier;
     private final JWSAlgorithm algorithm = JWSAlgorithm.HS256;
 
     public enum ExpiringLinkType {
-        ACCOUNT_DEACTIVATION, PASSWORD_RESET
+        ACCOUNT_DEACTIVATION, PASSWORD_RESET, DELEGATE_INVITATION
     }
 
     public enum VerificationStatus {
@@ -45,8 +52,12 @@ public class ExpiringLinkService {
             return new VerificationResult(VerificationStatus.VALID, claims);
         }
 
+        public static VerificationResult expired(JWTClaimsSet claims) {
+            return new VerificationResult(VerificationStatus.EXPIRED, claims);
+        }
+
         public static VerificationResult expired() {
-            return new VerificationResult(VerificationStatus.EXPIRED, null);
+            return expired(null);
         }
 
         public static VerificationResult invalid() {
@@ -69,9 +80,11 @@ public class ExpiringLinkService {
         public String getKey() {
             return key;
         }
+
         public void setKey(String key) {
             this.key = key;
         }
+
     }
 
     public ExpiringLinkService(ExpiringLinkServiceConfig config) throws KeyLengthException, JOSEException {
@@ -90,22 +103,32 @@ public class ExpiringLinkService {
     /**
      * Generates a complete, expiring link containing a JWT.
      *
-     * @param subject The primary identifier, such as a user ID.
+     * @param subject           The primary identifier, such as a user ID.
      * @param durationInMinutes The number of minutes until the link expires.
-     * @param type The purpose of the link (e.g., "ACCOUNT_DEACTIVATION").
+     * @param type              The purpose of the link (e.g., "ACCOUNT_DEACTIVATION").
      * @return A JWT string.
      * @throws JOSEException if there is an error signing the token.
      */
     public String generateExpiringToken(String subject, long durationInMinutes, ExpiringLinkType type) throws JOSEException {
+        return generateExpiringToken(subject, durationInMinutes, type, java.util.Collections.<String, Object>emptyMap());
+    }
+
+    public String generateExpiringToken(String subject, long durationInMinutes, ExpiringLinkType type, Map<String, Object> additionalClaims)
+            throws JOSEException {
         long nowMillis = System.currentTimeMillis();
         JWTClaimsSet.Builder claimsBuilder = new JWTClaimsSet.Builder()
                 .subject(subject)
                 .issueTime(new Date(nowMillis))
+                .jwtID(UUID.randomUUID().toString())
                 .expirationTime(new Date(nowMillis + durationInMinutes * 60 * 1000));
 
         // Add all custom claims to the token payload
         if (type != null) {
             claimsBuilder.claim("type", type.name());
+        }
+
+        if (additionalClaims != null) {
+            additionalClaims.forEach(claimsBuilder::claim);
         }
 
         SignedJWT signedJWT = new SignedJWT(new JWSHeader(this.algorithm), claimsBuilder.build());
@@ -124,16 +147,20 @@ public class ExpiringLinkService {
         try {
             SignedJWT signedJWT = SignedJWT.parse(token);
 
-            if (!signedJWT.verify(this.verifier)) {
+            if (!signedJWT.verify(verifier)) {
                 return VerificationResult.invalid();
             }
 
-            Date expirationTime = signedJWT.getJWTClaimsSet().getExpirationTime();
+            JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
+            Date expirationTime = claims.getExpirationTime();
+            if (expirationTime == null) {
+                return VerificationResult.invalid();
+            }
             if (new Date().after(expirationTime)) {
-                return VerificationResult.expired();
+                return VerificationResult.expired(claims);
             }
 
-            return VerificationResult.valid(signedJWT.getJWTClaimsSet());
+            return VerificationResult.valid(claims);
 
         } catch (ParseException | JOSEException e) {
             LOGGER.error("Error parsing or verifying token", e);

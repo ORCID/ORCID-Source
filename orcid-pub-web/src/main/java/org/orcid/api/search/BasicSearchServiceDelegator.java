@@ -44,7 +44,7 @@ public class BasicSearchServiceDelegator {
      */
     private static final Pattern BASIC_SEARCH_TERM_PATTERN = Pattern.compile("^[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N} '.\\-]*$");
 
-    @Value("${org.orcid.papi.basicSearch.qf:given-and-family-names^50.0 family-name^10.0 given-names^10.0 credit-name^10.0 other-names^5.0 text^1.0}")
+    @Value("${org.orcid.papi.basicSearch.qf:given-and-family-names^50.0 family-name^10.0 given-names^10.0 credit-name^10.0 other-names^5.0 biography^1.0}")
     private String basicSearchQf;
 
     @Value("${org.orcid.papi.basicSearch.pf:given-and-family-names^50.0}")
@@ -53,7 +53,7 @@ public class BasicSearchServiceDelegator {
     @Value("${org.orcid.papi.basicSearch.bq:current-institution-affiliation-name:[* TO *]^100.0 past-institution-affiliation-name:[* TO *]^70}")
     private String basicSearchBq;
 
-    @Value("${org.orcid.papi.basicSearch.mm:3<70%}")
+    @Value("${org.orcid.papi.basicSearch.mm:2<70%}")
     private String basicSearchMm;
 
     @Value("${org.orcid.papi.basicSearch.rows:50}")

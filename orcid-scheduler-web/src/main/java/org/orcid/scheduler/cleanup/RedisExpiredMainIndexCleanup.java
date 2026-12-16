@@ -61,7 +61,7 @@ public class RedisExpiredMainIndexCleanup {
         Jedis j = pool.getResource();
         Set<String> sessionIds = j.smembers(mainIndexEntry);
         String orcid = mainIndexEntry.substring(mainIndexEntry.lastIndexOf(":") + 1);
-        LOGGER.info("Checking main index for " + orcid + " Elements: " + sessionIds.size());
+        LOGGER.debug("Checking main index for " + orcid + " Elements: " + sessionIds.size());
         if(sessionIds == null || sessionIds.isEmpty()) {
             removeMainIndex(mainIndexEntry, j);
             j.close();

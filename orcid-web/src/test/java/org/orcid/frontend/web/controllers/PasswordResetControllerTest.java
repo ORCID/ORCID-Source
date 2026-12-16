@@ -37,6 +37,8 @@ import org.orcid.core.locale.LocaleManager;
 import org.orcid.core.manager.BackupCodeManager;
 import org.orcid.core.manager.EncryptionManager;
 import org.orcid.core.manager.ProfileEntityCacheManager;
+import org.orcid.core.manager.PasswordResetLinkManager;
+import org.orcid.core.manager.PasswordResetLinkManager.TokenStatus;
 import org.orcid.core.manager.RegistrationManager;
 import org.orcid.core.manager.TwoFactorAuthenticationManager;
 import org.orcid.core.manager.impl.OrcidUrlManager;
@@ -107,6 +109,8 @@ public class PasswordResetControllerTest {
     @Mock
     private RedisClient redisClient;
     @Mock
+    private PasswordResetLinkManager passwordResetLinkManager;
+    @Mock
     private EmailManager emailManager;
     @Mock
     private OrcidUrlManager orcidUrlManager;
@@ -129,6 +133,7 @@ public class PasswordResetControllerTest {
         inject(PasswordResetController.class, "recordEmailSender", recordEmailSender);
         inject(PasswordResetController.class, "expiringLinkService", expiringLinkService);
         inject(PasswordResetController.class, "redisClient", redisClient);
+        inject(PasswordResetController.class, "passwordResetLinkManager", passwordResetLinkManager);
 
         inject(BaseController.class, "emailManager", emailManager);
         inject(BaseController.class, "emailManagerReadOnly", emailManagerReadOnly);
@@ -355,6 +360,16 @@ public class PasswordResetControllerTest {
     }
 
     @Test
+    public void resetPasswordEmailExpiredJwtKeepsTheTokenForAngularResolver() {
+        when(expiringLinkService.verifyToken("expired.jwt"))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+
+        ModelAndView mav = controller.resetPasswordEmail(newRequest(), "expired.jwt");
+
+        assertEquals("password_one_time_reset", mav.getViewName());
+    }
+
+    @Test
     public void resetPasswordConfirmValidateHandlesEmptyFields() {
         OneTimeResetPasswordForm form = new OneTimeResetPasswordForm();
         form.setNewPassword(Text.valueOf(""));
@@ -432,6 +447,87 @@ public class PasswordResetControllerTest {
 
         assertEquals("expiredPasswordResetToken", result.getErrors().get(0));
         verifyNoInteractions(redisClient);
+    }
+
+    @Test
+    public void submitPasswordEmailValidatePasswordReportsEligibleResend() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+        when(passwordResetLinkManager.getTokenStatus(ORCID, token)).thenReturn(TokenStatus.ACTIVE);
+        when(encryptionManager.decryptForExternalUse("cipher")).thenReturn("[\"removed@test.orcid.org\"]");
+        OneTimeResetPasswordForm form = new OneTimeResetPasswordForm();
+        form.setToken(token);
+
+        OneTimeResetPasswordForm result = controller.submitPasswordEmailValidatePassword(newRequest(),
+                new MockHttpServletResponse(), form);
+
+        assertEquals("expiredPasswordResetToken", result.getErrors().get(0));
+        assertTrue(result.isCanResend());
+        verifyNoInteractions(redisClient);
+    }
+
+    @Test
+    public void resendPasswordResetEmailSendsOnlyToEmbeddedRecipientsAndReturnsNoAddress() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+        when(passwordResetLinkManager.getTokenStatus(ORCID, token)).thenReturn(TokenStatus.ACTIVE);
+        when(encryptionManager.decryptForExternalUse("cipher")).thenReturn("[\"removed@test.orcid.org\"]");
+        when(recordEmailSender.resendPasswordResetEmail(eq(ORCID), eq(token), any())).thenReturn(true);
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("sent", response.get("status"));
+        assertEquals(1, response.size());
+        verify(recordEmailSender).resendPasswordResetEmail(eq(ORCID), eq(token), eq(Arrays.asList("removed@test.orcid.org")));
+    }
+
+    @Test
+    public void resendPasswordResetEmailReturnsUnavailableWhenLatestLinkRecheckRejectsIssuance() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+        when(passwordResetLinkManager.getTokenStatus(ORCID, token)).thenReturn(TokenStatus.ACTIVE);
+        when(encryptionManager.decryptForExternalUse("cipher")).thenReturn("[\"removed@test.orcid.org\"]");
+        when(recordEmailSender.resendPasswordResetEmail(eq(ORCID), eq(token), any())).thenReturn(false);
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("unavailable", response.get("status"));
+    }
+
+    @Test
+    public void resendPasswordResetEmailReturnsErrorWhenTokenVerificationThrows() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token)).thenThrow(new IllegalStateException("verification unavailable"));
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("error", response.get("status"));
+        verifyNoInteractions(passwordResetLinkManager, encryptionManager, recordEmailSender);
+    }
+
+    @Test
+    public void resendPasswordResetEmailTreatsRecipientSnapshotFailureAsUnavailable() {
+        String token = "expired-versioned.jwt";
+        when(expiringLinkService.verifyToken(token))
+                .thenReturn(ExpiringLinkService.VerificationResult.expired(passwordResetClaims("cipher")));
+        when(passwordResetLinkManager.getTokenStatus(ORCID, token)).thenReturn(TokenStatus.ACTIVE);
+        when(encryptionManager.decryptForExternalUse("cipher")).thenThrow(new IllegalStateException("decryption unavailable"));
+        Map<String, String> request = new HashMap<String, String>();
+        request.put("token", token);
+
+        Map<String, String> response = controller.resendPasswordResetEmail(request);
+
+        assertEquals("unavailable", response.get("status"));
+        verifyNoInteractions(recordEmailSender);
     }
 
     @Test
@@ -931,10 +1027,69 @@ public class PasswordResetControllerTest {
         verify(registrationManager).createAffiliation(reg, ORCID);
     }
 
+    @Test
+    public void reactivationConfirmationRejectsMissingInvalidAndReusedCaptcha() throws Exception {
+        for (String token : new String[] { null, "", "invalid", "reused" }) {
+            Reactivation reg = validReactivation();
+            reg.setCaptchaProvider("turnstile");
+            reg.setCaptchaRegistrationId("captcha-id");
+            reg.setGrecaptchaWidgetId(Text.valueOf("widget"));
+            reg.setGrecaptcha(token == null ? null : Text.valueOf(token));
+            MockHttpServletRequest request = newRequest();
+            request.getSession().setAttribute("registration-captcha-provider", "turnstile");
+            request.getSession().setAttribute("registration-captcha-id", "captcha-id");
+
+            Redirect result = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+
+            assertEquals(BASE_URL + "/register", result.getUrl());
+            assertEquals(Arrays.asList("registrationForm.recaptcha.error"), result.getErrors());
+        }
+        verify(profileEntityManager, never()).reactivate(anyString(), anyString(), any());
+    }
+
+    @Test
+    public void reactivationConfirmationConsumesVerifiedCaptcha() throws Exception {
+        Reactivation reg = validReactivation();
+        reg.setGrecaptchaWidgetId(Text.valueOf("widget"));
+        reg.setGrecaptcha(Text.valueOf("verified"));
+        MockHttpServletRequest request = newRequest();
+        request.getSession().setAttribute(RegistrationController.GRECAPTCHA_SESSION_ATTRIBUTE_NAME, "verified");
+
+        Redirect result = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+        assertEquals(BASE_URL + "/my-orcid", result.getUrl());
+        assertTrue(result.getErrors().isEmpty());
+        assertNull(request.getSession().getAttribute(RegistrationController.GRECAPTCHA_SESSION_ATTRIBUTE_NAME));
+
+        Redirect replay = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+        assertEquals(Arrays.asList("registrationForm.recaptcha.error"), replay.getErrors());
+        verify(profileEntityManager, times(1)).reactivate(anyString(), anyString(), any());
+    }
+
+    @Test
+    public void reactivationConfirmationRejectsMissingCaptchaSession() throws Exception {
+        Reactivation reg = validReactivation();
+        MockHttpServletRequest request = newRequest();
+        request.getSession().removeAttribute("registration-captcha-id");
+
+        Redirect result = controller.setReactivationConfirm(request, new MockHttpServletResponse(), reg);
+
+        assertEquals(Arrays.asList("registrationForm.recaptcha.error"), result.getErrors());
+        verify(profileEntityManager, never()).reactivate(anyString(), anyString(), any());
+    }
+
     private void mockValidJwt(String token, String orcid) {
         JWTClaimsSet claims = new JWTClaimsSet.Builder().subject(orcid)
+                .claim("type", ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET.name())
                 .expirationTime(new Date(System.currentTimeMillis() + 3600000)).build();
         when(expiringLinkService.verifyToken(token)).thenReturn(ExpiringLinkService.VerificationResult.valid(claims));
+    }
+
+    private JWTClaimsSet passwordResetClaims(String encryptedRecipients) {
+        return new JWTClaimsSet.Builder().subject(ORCID)
+                .claim("type", ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET.name())
+                .claim(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM, ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION)
+                .claim(ExpiringLinkService.PASSWORD_RESET_RECIPIENTS_CLAIM, encryptedRecipients)
+                .expirationTime(new Date(System.currentTimeMillis() - 1000)).build();
     }
 
     private OneTimeResetPasswordForm strongForm(String token) {
@@ -957,6 +1112,8 @@ public class PasswordResetControllerTest {
         reg.setEmailsAdditional(new ArrayList<Text>());
         reg.setValNumServer(10);
         reg.setValNumClient(5);
+        reg.setCaptchaProvider("turnstile");
+        reg.setCaptchaRegistrationId("captcha-id");
         setField(reg, Reactivation.class, "resetParams", "legacy-token");
 
         when(encryptionManager.decryptForExternalUse(anyString()))
@@ -985,6 +1142,8 @@ public class PasswordResetControllerTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("127.0.0.1");
         request.setSession(new MockHttpSession());
+        request.getSession().setAttribute("registration-captcha-provider", "turnstile");
+        request.getSession().setAttribute("registration-captcha-id", "captcha-id");
         return request;
     }
 

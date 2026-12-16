@@ -12,6 +12,8 @@ import org.orcid.utils.ExpiringLinkService.VerificationStatus;
 
 import java.text.ParseException;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -77,6 +79,34 @@ public class ExpiringLinkServiceTest {
     }
 
     @Test
+    public void generatePasswordResetToken_shouldIncludeAdditionalClaimsAndUniqueId() throws JOSEException, ParseException {
+        Map<String, Object> additionalClaims = new HashMap<String, Object>();
+        additionalClaims.put(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM, ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION);
+        additionalClaims.put(ExpiringLinkService.PASSWORD_RESET_RECIPIENTS_CLAIM, "encrypted-recipients");
+
+        String firstToken = expiringLinkService.generateExpiringToken("test-user", 15, ExpiringLinkType.PASSWORD_RESET, additionalClaims);
+        String secondToken = expiringLinkService.generateExpiringToken("test-user", 15, ExpiringLinkType.PASSWORD_RESET, additionalClaims);
+
+        JWTClaimsSet claims = expiringLinkService.verifyToken(firstToken).getClaims();
+        assertEquals(ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION, claims.getIntegerClaim(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM).intValue());
+        assertEquals("encrypted-recipients", claims.getStringClaim(ExpiringLinkService.PASSWORD_RESET_RECIPIENTS_CLAIM));
+        assertNotNull(claims.getJWTID());
+        assertTrue("Each token must be unique", !firstToken.equals(secondToken));
+    }
+
+    @Test
+    public void verifyToken_shouldRejectTokenSignedWithPreviousKey() throws JOSEException {
+        String token = expiringLinkService.generateExpiringToken("test-user", 15, ExpiringLinkType.PASSWORD_RESET);
+        ExpiringLinkServiceConfig rotatedConfig = new ExpiringLinkServiceConfig();
+        rotatedConfig.setKey(OTHER_TEST_KEY);
+        ExpiringLinkService rotatedService = new ExpiringLinkService(rotatedConfig);
+
+        VerificationResult result = rotatedService.verifyToken(token);
+        assertEquals(VerificationStatus.INVALID, result.getStatus());
+        assertNull(result.getClaims());
+    }
+
+    @Test
     public void verifyToken_shouldReturnExpired() throws JOSEException {
         String subject = "test-user-expired";
         long durationInMinutes = -5; // 5 minutes in the past
@@ -86,7 +116,9 @@ public class ExpiringLinkServiceTest {
         VerificationResult result = expiringLinkService.verifyToken(token);
 
         assertEquals("Token should be expired", VerificationStatus.EXPIRED, result.getStatus());
-        assertNull("Claims should be null for an expired token", result.getClaims());
+        assertNotNull("Claims should be available for a verified expired token", result.getClaims());
+        assertEquals(subject, result.getClaims().getSubject());
+        assertEquals(type.name(), result.getClaims().getClaim("type"));
     }
 
     @Test
