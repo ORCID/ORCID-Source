@@ -1,3 +1,9 @@
+## v3.27.1 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.0...v3.27.1)
+
+- [#7795](https://github.com/ORCID/ORCID-Source/pull/7795): PD-15091 Two recommendations from AI: use a cache that expires on notification…
+
 ## v3.27.0 - 2026-12-16
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.16...v3.27.0)
