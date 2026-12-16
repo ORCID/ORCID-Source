@@ -1,3 +1,9 @@
+## v3.27.2 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.1...v3.27.2)
+
+- [#7807](https://github.com/ORCID/ORCID-Source/pull/7807): PD-15137 Resend password reset link to previous email address from Expired link panel
+
 ## v3.27.1 - 2026-12-16
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.0...v3.27.1)
