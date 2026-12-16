@@ -340,6 +340,7 @@ public class EmailMessageSenderImpl implements EmailMessageSender {
                             boolean successfullySent = mailGunManager.sendEmail(digestMessage.getFrom(), digestMessage.getTo(), digestMessage.getSubject(),
                                     digestMessage.getBodyText(), digestMessage.getBodyHtml());
                             if (successfullySent) {
+                                sendDelegateNotificationsToAdditionalEmails(orcid, primaryEmail.getEmail(), notifications.getDelegateNotifications());
                                 for (Long notificationId : notifications.getNotificationIds()) {
                                     notificationDao.flagAsSent(notificationId);
                                 }
@@ -352,6 +353,26 @@ public class EmailMessageSenderImpl implements EmailMessageSender {
 
             } catch (RuntimeException e) {
                 LOGGER.warn("Problem sending email message to user: " + orcid, e);
+            }
+        }
+    }
+
+    private void sendDelegateNotificationsToAdditionalEmails(String orcid, String primaryEmail, List<Map<String, String>> delegateNotifications) {
+        for (Map<String, String> notification : delegateNotifications) {
+            String additionalEmail = notification.get("additionalEmail");
+            if (StringUtils.isBlank(additionalEmail) || additionalEmail.equalsIgnoreCase(primaryEmail)) {
+                continue;
+            }
+
+            try {
+                EmailMessage message = createDigest(orcid, Collections.emptyList(), Collections.singletonList(notification));
+                boolean successfullySent = mailGunManager.sendEmail(EmailConstants.DO_NOT_REPLY_NOTIFY_ORCID_ORG, additionalEmail, message.getSubject(),
+                        message.getBodyText(), message.getBodyHtml());
+                if (!successfullySent) {
+                    LOGGER.warn("Failed to send delegate invitation email to its additional address for ORCID {}", orcid);
+                }
+            } catch (Exception e) {
+                LOGGER.warn("Problem sending delegate invitation email to its additional address for ORCID {}", orcid, e);
             }
         }
     }

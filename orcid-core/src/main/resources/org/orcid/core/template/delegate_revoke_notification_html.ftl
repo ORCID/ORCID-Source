@@ -15,15 +15,7 @@
                 <@emailMacros.msg "notification.delegate.receipt.revokeTrustedIndividual" />
             <p>
                 <@emailMacros.msg "notification.delegate.receipt.revokeAccessYourRecord" /><@emailMacros.space />
-            <@emailMacros.space /><a style="text-decoration: underline;color: #085c77;display: inline-block;" href="${baseUri}/trusted-parties" target="_blank">
-                <@emailMacros.msg "notification.delegate.receipt.trustedIndividuals" />
-            </a>
-            </p>
-            <p>
-                <@emailMacros.msg "notification.delegate.receipt.revokeConcerns" /><@emailMacros.space />
-            <@emailMacros.space /><a style="text-decoration: underline;color: #085c77;display: inline-block;" href="https://orcid.org/help/contact-us" target="_blank">
-                https://orcid.org/help/contact-us.
-            </a>
+                <@emailMacros.msg "notification.delegate.receipt.trustedIndividuals" />.
             </p>
             
         </body>

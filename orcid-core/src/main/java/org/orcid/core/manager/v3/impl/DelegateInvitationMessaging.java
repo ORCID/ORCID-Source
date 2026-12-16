@@ -63,6 +63,7 @@ public class DelegateInvitationMessaging {
 
     private NotificationDelegateEntity create(DelegateInvitationEntity invitation, String owner, String key, boolean actionable, String invitationToken) {
         Locale locale = localeFor(owner);
+        LOGGER.debug("Creating delegate notification '{}' for orcid {} with language {}", key, owner, locale.toLanguageTag());
         String otherOrcid = owner.equals(invitation.getSenderOrcid()) ? invitation.getRecipientOrcid() : invitation.getSenderOrcid();
         boolean invitedByEmail = key.endsWith(".sender.email");
         String identity = invitedByEmail ? invitation.getEnteredEmail() : otherOrcid;
@@ -72,6 +73,8 @@ public class DelegateInvitationMessaging {
             String name = publicName(otherOrcid);
             if (StringUtils.isNotBlank(name)) {
                 display = name;
+            } else {
+                display = messages.getMessage("delegate.invitation.name.private", null, locale);
             }
         }
         params.put("display", display);
@@ -86,8 +89,6 @@ public class DelegateInvitationMessaging {
             String link = base + "/delegate-invitation?token=" + invitationToken + "&decision=";
             params.put("acceptUrl", link + "ACCEPT");
             params.put("declineUrl", link + "DECLINE");
-            LOGGER.debug("Delegate invitation {} for recipient {}: accept link {} decline link {}", invitation.getId(), owner,
-                    link + "ACCEPT", link + "DECLINE");
         }
 
         String subject = templateManager.processTemplate("delegate_invitation_subject.ftl", params, locale).trim();
@@ -103,6 +104,7 @@ public class DelegateInvitationMessaging {
         notification.setLang(locale.toLanguageTag());
         notification.setSendable(true);
         notificationDao.persist(notification);
+        LOGGER.debug("Saved delegate notification {} for orcid {} with lang {}", notification.getId(), notification.getOrcid(), notification.getLang());
         return notification;
     }
 

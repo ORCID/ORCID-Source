@@ -29,6 +29,31 @@ public class DelegateInvitationDaoImpl extends GenericDaoImpl<DelegateInvitation
 
     @Override
     @Transactional
+    public boolean isSenderDeactivated(String senderOrcid) {
+        ProfileEntity sender = entityManager.find(ProfileEntity.class, senderOrcid);
+        return sender == null || sender.getDeactivationDate() != null;
+    }
+
+    @Override
+    @Transactional
+    public boolean isSenderLocked(String senderOrcid) {
+        ProfileEntity sender = entityManager.find(ProfileEntity.class, senderOrcid);
+        return sender == null || Boolean.TRUE.equals(sender.getRecordLocked());
+    }
+
+    @Override
+    @Transactional
+    public List<DelegateInvitationEntity> findPendingBySenderForUpdate(String senderOrcid) {
+        TypedQuery<DelegateInvitationEntity> query = entityManager.createQuery(
+                "from DelegateInvitationEntity where senderOrcid = :senderOrcid and status = :status order by id", DelegateInvitationEntity.class);
+        query.setParameter("senderOrcid", senderOrcid);
+        query.setParameter("status", DelegateInvitationEntity.Status.PENDING);
+        query.setLockMode(LockModeType.PESSIMISTIC_WRITE);
+        return query.getResultList();
+    }
+
+    @Override
+    @Transactional
     public DelegateInvitationEntity findPendingBySenderAndRecipient(String senderOrcid, String recipientOrcid) {
         TypedQuery<DelegateInvitationEntity> query = entityManager.createQuery(
                 "from DelegateInvitationEntity where senderOrcid = :senderOrcid and recipientOrcid = :recipientOrcid and status = :status",
@@ -54,6 +79,17 @@ public class DelegateInvitationDaoImpl extends GenericDaoImpl<DelegateInvitation
         TypedQuery<String> query = entityManager.createQuery(
                 "select invitation.senderOrcid from DelegateInvitationEntity invitation where invitation.id = :invitationId", String.class);
         query.setParameter("invitationId", invitationId);
+        List<String> results = query.getResultList();
+        return results.isEmpty() ? null : results.get(0);
+    }
+
+    @Override
+    @Transactional
+    public String findEnteredEmailByActionableNotificationId(Long notificationId) {
+        TypedQuery<String> query = entityManager.createQuery(
+                "select invitation.enteredEmail from DelegateInvitationEntity invitation, NotificationDelegateEntity notification where notification.id = invitation.actionableNotificationId and invitation.actionableNotificationId = :notificationId and invitation.enteredEmail is not null",
+                String.class);
+        query.setParameter("notificationId", notificationId);
         List<String> results = query.getResultList();
         return results.isEmpty() ? null : results.get(0);
     }

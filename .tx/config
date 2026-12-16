@@ -163,6 +163,12 @@ source_file = orcid-core/src/main/resources/i18n/notification_delegate_en.proper
 source_lang = en
 type        = UNICODEPROPERTIES
 
+[o:orcid-inc-1:p:registry:r:notification-delegate-invitation]
+file_filter = orcid-core/src/main/resources/i18n/notification_delegate_invitation_<lang>.properties
+source_file = orcid-core/src/main/resources/i18n/notification_delegate_invitation_en.properties
+source_lang = en
+type        = UNICODEPROPERTIES
+
 [o:orcid-inc-1:p:registry:r:notification-digest]
 file_filter = orcid-core/src/main/resources/i18n/notification_digest_<lang>.properties
 source_file = orcid-core/src/main/resources/i18n/notification_digest_en.properties

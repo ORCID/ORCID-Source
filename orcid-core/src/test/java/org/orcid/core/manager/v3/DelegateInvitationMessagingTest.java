@@ -101,8 +101,88 @@ public class DelegateInvitationMessagingTest {
             assertEquals(english.stringPropertyNames(), localized.stringPropertyNames());
             for (String key : english.stringPropertyNames()) {
                 assertEquals(language.toUpperCase(java.util.Locale.ROOT), messages.getMessage(key, null, new java.util.Locale(language)));
-                assertEquals(english.getProperty(key), messages.getMessage(key, null, java.util.Locale.FRENCH));
             }
+        }
+    }
+
+    @Test
+    public void senderInvitationAndAcceptanceUseSavedAccountLanguage() {
+        ProfileEntity profile = new ProfileEntity();
+        profile.setLocale("XX");
+        when(profileEntityCacheManager.retrieve(SENDER)).thenReturn(profile);
+        when(recordNameManagerReadOnly.fetchDisplayablePublicName(RECIPIENT)).thenReturn("Public Name");
+        DelegateInvitationEntity invitation = invitation(null);
+        messaging.created(invitation, TOKEN);
+        invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
+        messaging.responded(invitation);
+
+        for (NotificationDelegateEntity notification : new NotificationDelegateEntity[] { saved.get(0), saved.get(2) }) {
+            assertEquals("xx", notification.getLang());
+            assertTrue(notification.getSubject().contains("XX"));
+            assertTrue(notification.getSubject().contains("Public Name"));
+            assertTrue(notification.getBodyText().contains("XX"));
+            assertTrue(notification.getBodyHtml().contains("https://orcid.org/" + RECIPIENT));
+            assertFalse(notification.getBodyText().contains("account delegate"));
+            assertFalse(notification.getBodyHtml().contains("account delegate"));
+        }
+    }
+
+    @Test
+    public void senderAndRecipientMessagesUseTheirOwnProfileLanguages() {
+        ProfileEntity sender = new ProfileEntity();
+        ProfileEntity recipient = new ProfileEntity();
+        when(profileEntityCacheManager.retrieve(SENDER)).thenReturn(sender);
+        when(profileEntityCacheManager.retrieve(RECIPIENT)).thenReturn(recipient);
+
+        for (String[] locales : new String[][] { { "EN", "XX" }, { "XX", "EN" }, { "XX", "XX" } }) {
+            sender.setLocale(locales[0]);
+            recipient.setLocale(locales[1]);
+            for (String email : new String[] { null, "other@example.org" }) {
+                saved.clear();
+                DelegateInvitationEntity invitation = invitation(email);
+                messaging.created(invitation, TOKEN);
+                invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
+                messaging.responded(invitation);
+                invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
+                messaging.responded(invitation);
+
+                assertEquals(6, saved.size());
+                for (int i = 0; i < saved.size(); i++) {
+                    NotificationDelegateEntity notification = saved.get(i);
+                    boolean english = "EN".equals(locales[i % 2]);
+                    assertEquals(i % 2 == 0 ? SENDER : RECIPIENT, notification.getOrcid());
+                    assertEquals(english ? "en" : "xx", notification.getLang());
+                    assertEquals(!english, notification.getSubject().contains("XX"));
+                    assertEquals(!english, notification.getBodyText().contains("XX"));
+                    assertEquals(!english, notification.getBodyHtml().contains("XX"));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void revokeBundlesContainPseudoLocaleKeysWithoutParameters() throws Exception {
+        Properties english = new Properties();
+        try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/notification_delegate_en.properties")) {
+            assertNotNull(input);
+            english.load(input);
+        }
+        for (String language : new String[] { "xx", "lr", "rl" }) {
+            Properties localized = new Properties();
+            try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/notification_delegate_" + language + ".properties")) {
+                assertNotNull(input);
+                localized.load(input);
+            }
+            assertTrue(localized.stringPropertyNames().containsAll(english.stringPropertyNames()));
+            for (String key : english.stringPropertyNames()) {
+                assertEquals(language.toUpperCase(java.util.Locale.ROOT), localized.getProperty(key));
+            }
+            Properties subjects = new Properties();
+            try (java.io.InputStream input = getClass().getResourceAsStream("/i18n/email_subject_" + language + ".properties")) {
+                assertNotNull(input);
+                subjects.load(input);
+            }
+            assertEquals("xx".equals(language) ? "X" : language.toUpperCase(java.util.Locale.ROOT), subjects.getProperty("email.subject.delegate.revoked"));
         }
     }
 
@@ -132,7 +212,7 @@ public class DelegateInvitationMessagingTest {
     public void creationRendersActionLinksAndKeepsEmailAddressesPrivate() {
         DelegateInvitationEntity invitation = invitation("other@example.org");
         ProfileEntity profile = new ProfileEntity();
-        profile.setLocale("FR");
+        profile.setLocale("EN");
         when(profileEntityCacheManager.retrieve(RECIPIENT)).thenReturn(profile);
         messaging.created(invitation, TOKEN);
 
@@ -144,7 +224,7 @@ public class DelegateInvitationMessagingTest {
         assertEquals(RECIPIENT, recipient.getOrcid());
         assertTrue(sender.isSendable());
         assertTrue(recipient.isSendable());
-        assertEquals("fr", recipient.getLang());
+        assertEquals("en", recipient.getLang());
         assertTrue(recipient.getBodyText().contains("https://orcid.org/delegate-invitation?token=" + TOKEN + "&decision=ACCEPT"));
         assertTrue(recipient.getBodyHtml().contains("&amp;decision=DECLINE"));
         assertTrue(sender.getBodyText().contains("other@example.org"));
@@ -153,6 +233,8 @@ public class DelegateInvitationMessagingTest {
         assertFalse(recipient.getBodyHtml().contains("@"));
         assertFalse(sender.getBodyText().contains(TOKEN));
         assertTrue(recipient.getBodyText().contains(SENDER));
+        assertTrue(recipient.getBodyText().contains("Name is private"));
+        assertTrue(recipient.getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
 
@@ -167,9 +249,9 @@ public class DelegateInvitationMessagingTest {
         assertTrue(html.contains("<strong>Alice &lt;Example&gt;</strong>"));
         assertTrue(html.contains("href=\"https://orcid.org/" + SENDER + "\""));
         assertTrue(html.contains("Accept the invitation"));
-        assertTrue(html.contains("Reject the invitation"));
-        assertTrue(html.contains("&amp;decision=ACCEPT"));
-        assertTrue(html.contains("&amp;decision=DECLINE"));
+        assertTrue(html.contains("Decline the invitation"));
+        assertTrue(html.contains("href=\"https://orcid.org/delegate-invitation?token=" + TOKEN + "&amp;decision=ACCEPT\" style=\"display:inline-block;background:#285c75;color:#fff;padding:12px 16px;border-radius:4px;text-decoration:none;\">Accept delegate invitation</a>"));
+        assertTrue(html.contains("href=\"https://orcid.org/delegate-invitation?token=" + TOKEN + "&amp;decision=DECLINE\" style=\"display:inline-block;background:#c43c39;color:#fff;padding:12px 16px;border-radius:4px;text-decoration:none;\">Decline delegate invitation</a>"));
         assertFalse(html.contains("Alice <Example>"));
     }
 
@@ -190,13 +272,15 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void acceptedSenderNotificationFallsBackToOrcidForPrivateName() {
+    public void acceptedSenderNotificationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
         messaging.responded(invitation);
 
-        assertTrue(saved.get(0).getSubject().startsWith(RECIPIENT));
+        assertTrue(saved.get(0).getSubject().startsWith("Name is private"));
+        assertTrue(saved.get(0).getBodyText().contains("Name is private (https://orcid.org/" + RECIPIENT + ")"));
         assertTrue(saved.get(0).getBodyHtml().contains("href=\"https://orcid.org/" + RECIPIENT + "\""));
+        assertTrue(saved.get(0).getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test
@@ -218,13 +302,15 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void acceptedRecipientConfirmationFallsBackToOrcidForPrivateName() {
+    public void acceptedRecipientConfirmationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.ACCEPTED);
         messaging.responded(invitation);
 
-        assertTrue(saved.get(1).getSubject().contains(SENDER));
+        assertTrue(saved.get(1).getSubject().contains("Name is private"));
+        assertTrue(saved.get(1).getBodyText().contains("Name is private (https://orcid.org/" + SENDER + ")"));
         assertTrue(saved.get(1).getBodyHtml().contains("href=\"https://orcid.org/" + SENDER + "\""));
+        assertTrue(saved.get(1).getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test
@@ -244,14 +330,16 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void declinedRecipientConfirmationFallsBackToOrcidWhenNameIsPrivate() {
+    public void declinedRecipientConfirmationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
         messaging.responded(invitation);
 
         NotificationDelegateEntity recipient = saved.get(1);
-        assertTrue(recipient.getSubject().contains(SENDER));
+        assertTrue(recipient.getSubject().contains("Name is private"));
+        assertTrue(recipient.getBodyText().contains("Name is private (https://orcid.org/" + SENDER + ")"));
         assertTrue(recipient.getBodyHtml().contains("href=\"https://orcid.org/" + SENDER + "\""));
+        assertTrue(recipient.getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test
@@ -284,13 +372,15 @@ public class DelegateInvitationMessagingTest {
     }
 
     @Test
-    public void declinedSenderNotificationFallsBackToOrcidForPrivateName() {
+    public void declinedSenderNotificationUsesTranslatedPrivateNameAndLinkedOrcid() {
         DelegateInvitationEntity invitation = invitation(null);
         invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
         messaging.responded(invitation);
 
-        assertTrue(saved.get(0).getSubject().startsWith(RECIPIENT));
+        assertTrue(saved.get(0).getSubject().startsWith("Name is private"));
+        assertTrue(saved.get(0).getBodyText().contains("Name is private (https://orcid.org/" + RECIPIENT + ")"));
         assertTrue(saved.get(0).getBodyHtml().contains("href=\"https://orcid.org/" + RECIPIENT + "\""));
+        assertTrue(saved.get(0).getBodyHtml().contains("<strong>Name is private</strong>"));
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.orcid.persistence.constants.SendEmailFrequency;
 import org.orcid.persistence.jpa.entities.NotificationAddItemsEntity;
 import org.orcid.persistence.jpa.entities.NotificationAdministrativeEntity;
 import org.orcid.persistence.jpa.entities.NotificationAmendedEntity;
+import org.orcid.persistence.jpa.entities.NotificationDelegateEntity;
 import org.orcid.persistence.jpa.entities.NotificationEntity;
 import org.orcid.persistence.jpa.entities.NotificationInstitutionalConnectionEntity;
 import org.orcid.persistence.jpa.entities.NotificationServiceAnnouncementEntity;
@@ -73,6 +74,23 @@ public class NotificationDao_NoDBPrefillTest extends DBUnitTest {
         assertTrue(notificationDao.findRecordsWithUnsentNotifications().stream().anyMatch(row -> orcid.equals(row[0])));
         assertTrue(notificationDao.findNotificationsToSend(now, orcid, activeDate).stream().anyMatch(n -> n.getId().equals(notification.getId())));
         assertTrue(notificationDao.findNotificationsToSendLegacy(now, orcid, 7f, activeDate).stream().anyMatch(n -> n.getId().equals(notification.getId())));
+    }
+
+    @Test
+    public void delegateEligibilityFollowsAdministrativeFrequency() {
+        String orcid = "0000-0000-0000-0003";
+        emailFrequencyDao.updateSendAdministrativeChangeNotifications(orcid, SendEmailFrequency.NEVER);
+        emailFrequencyDao.updateSendChangeNotifications(orcid, SendEmailFrequency.IMMEDIATELY);
+        emailFrequencyDao.updateSendMemberUpdateRequests(orcid, SendEmailFrequency.NEVER);
+        NotificationEntity notification = new NotificationDelegateEntity();
+        notification.setOrcid(orcid);
+        notificationDao.persist(notification);
+        notificationDao.flush();
+
+        assertTrue(notificationDao.findRecordsWithUnsentNotifications().stream().noneMatch(row -> orcid.equals(row[0])));
+        emailFrequencyDao.updateSendAdministrativeChangeNotifications(orcid, SendEmailFrequency.WEEKLY);
+        emailFrequencyDao.updateSendChangeNotifications(orcid, SendEmailFrequency.NEVER);
+        assertTrue(notificationDao.findRecordsWithUnsentNotifications().stream().anyMatch(row -> orcid.equals(row[0])));
     }
 
     @Test

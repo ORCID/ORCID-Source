@@ -1,3 +1,56 @@
+## v3.27.0 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.16...v3.27.0)
+
+## v3.26.16 - 2026-12-15
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.15...v3.26.16)
+
+- [#7808](https://github.com/ORCID/ORCID-Source/pull/7808): Transifex
+- [#7805](https://github.com/ORCID/ORCID-Source/pull/7805): PD-14467 Update transifex config file
+
+## v3.26.15 - 2026-12-10
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.14...v3.26.15)
+
+- [#7804](https://github.com/ORCID/ORCID-Source/pull/7804): PD-15179 Expand delegate notification locale coverage
+
+## v3.26.14 - 2026-12-10
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.13...v3.26.14)
+
+- [#7803](https://github.com/ORCID/ORCID-Source/pull/7803): PD-15146 Allow delegate lookup without checksum validation
+
+## v3.26.13 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.12...v3.26.13)
+
+- [#7802](https://github.com/ORCID/ORCID-Source/pull/7802): PD-15132 PD-15133  PD-15134  bug fixes for add delegate flow
+
+## v3.26.12 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.11...v3.26.12)
+
+- [#7801](https://github.com/ORCID/ORCID-Source/pull/7801): PD-15130 Show recipient details for expired ORCID invitations
+
+## v3.26.11 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.10...v3.26.11)
+
+- [#7799](https://github.com/ORCID/ORCID-Source/pull/7799): PD-15113  PD-15125  PD-15129 Fix delegate public record URLs and send delegate invitation to the additional email address private account name
+
+## v3.26.10 - 2026-12-03
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.9...v3.26.10)
+
+- [#7800](https://github.com/ORCID/ORCID-Source/pull/7800): Change log level to debug so we only log it if needed
+
+## v3.26.9 - 2026-12-02
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.8...v3.26.9)
+
+- [#7798](https://github.com/ORCID/ORCID-Source/pull/7798): PD-15108 Validate CAPTCHA during account reactivation
+
 ## v3.26.8 - 2026-11-30
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.7...v3.26.8)

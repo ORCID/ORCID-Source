@@ -15,7 +15,6 @@ import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.jasypt.exceptions.EncryptionOperationNotPossibleException;
 import org.orcid.core.constants.EmailConstants;
-import org.orcid.core.crypto.OrcidCheckDigitGenerator;
 import org.orcid.core.manager.*;
 import org.orcid.core.manager.v3.*;
 import org.orcid.core.manager.v3.AddressManager;
@@ -210,7 +209,8 @@ public class ManageProfileController extends BaseWorkspaceController {
             notice.setLookupType(invitation.getLookupType().name());
             notice.setEnteredEmail(invitation.getEnteredEmail());
             if (invitation.getStatus() == DelegateInvitationEntity.Status.ACCEPTED
-                    || (invitation.getStatus() == DelegateInvitationEntity.Status.DECLINED
+                    || ((invitation.getStatus() == DelegateInvitationEntity.Status.DECLINED
+                            || invitation.getStatus() == DelegateInvitationEntity.Status.EXPIRED)
                             && invitation.getLookupType() == DelegateInvitationEntity.LookupType.ORCID)) {
                 notice.setRecipientOrcid(invitation.getRecipientOrcid());
                 notice.setRecipientName(getPublicName(invitation.getRecipientOrcid()));
@@ -242,7 +242,7 @@ public class ManageProfileController extends BaseWorkspaceController {
         DelegateInvitationEntity.LookupType lookupType;
         if (DelegateInvitationEntity.LookupType.ORCID.name().equals(lookupTypeValue)) {
             String normalizedOrcid = value.toUpperCase(Locale.ROOT);
-            if (!OrcidStringUtils.isValidOrcid(normalizedOrcid) || !OrcidCheckDigitGenerator.validate(normalizedOrcid)) {
+            if (!OrcidStringUtils.isValidOrcid(normalizedOrcid)) {
                 searchResult.setStatus("INVALID");
                 return new DelegateInvitationTarget(searchResult, null);
             }
@@ -284,7 +284,7 @@ public class ManageProfileController extends BaseWorkspaceController {
             searchResult.setOrcid(recipientOrcid);
             searchResult.setPublicName(getPublicName(recipientOrcid));
             searchResult.setHighlightedAffiliation(getPublicFeaturedAffiliation(recipientOrcid));
-            searchResult.setPublicRecordUrl(orcidUrlManager.getPubBaseUrl().replaceAll("/+$", "") + "/" + recipientOrcid);
+            searchResult.setPublicRecordUrl(orcidUrlManager.getBaseUrl().replaceAll("/+$", "") + "/" + recipientOrcid);
         }
         return new DelegateInvitationTarget(searchResult, recipientOrcid);
     }

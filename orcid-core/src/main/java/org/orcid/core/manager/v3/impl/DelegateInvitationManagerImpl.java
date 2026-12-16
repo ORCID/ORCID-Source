@@ -75,7 +75,13 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
 
         try {
             return transactionTemplate.execute(status -> {
-                Eligibility eligibility = checkEligibilityInTransaction(senderOrcid, recipientOrcid);
+                if (senderOrcid.equals(recipientOrcid) || !delegateInvitationDao.lockSender(senderOrcid)) {
+                    return new CreationResult(CreationStatus.SELF, null);
+                }
+                if (delegateInvitationDao.isSenderLocked(senderOrcid)) {
+                    return new CreationResult(CreationStatus.SENDER_LOCKED, null);
+                }
+                Eligibility eligibility = checkEligibilityForLockedSender(senderOrcid, recipientOrcid);
                 if (eligibility != Eligibility.AVAILABLE) {
                     return new CreationResult(toCreationStatus(eligibility), null);
                 }
@@ -121,12 +127,20 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
             if (!authenticatedRecipientOrcid.equals(invitation.getRecipientOrcid())) {
                 return ResponseResult.NOT_RECIPIENT;
             }
+            if (invitation.getStatus() == DelegateInvitationEntity.Status.EXPIRED) {
+                return ResponseResult.EXPIRED;
+            }
             if (invitation.getStatus() != DelegateInvitationEntity.Status.PENDING) {
                 return ResponseResult.ALREADY_RESPONDED;
             }
 
             Date now = new Date();
             if (verification.getStatus() == VerificationStatus.EXPIRED || isExpired(invitation, now)) {
+                expire(invitation);
+                return ResponseResult.EXPIRED;
+            }
+
+            if (delegateInvitationDao.isSenderDeactivated(senderOrcid) || delegateInvitationDao.isSenderLocked(senderOrcid)) {
                 expire(invitation);
                 return ResponseResult.EXPIRED;
             }
@@ -199,6 +213,10 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
             return Eligibility.SELF;
         }
 
+        return checkEligibilityForLockedSender(senderOrcid, recipientOrcid);
+    }
+
+    private Eligibility checkEligibilityForLockedSender(String senderOrcid, String recipientOrcid) {
         DelegateInvitationEntity existing = delegateInvitationDao.findPendingBySenderAndRecipient(senderOrcid, recipientOrcid);
         if (existing != null) {
             Date now = new Date();
@@ -226,6 +244,10 @@ public class DelegateInvitationManagerImpl implements DelegateInvitationManager 
     }
 
     private void expire(DelegateInvitationEntity invitation) {
+        expire(invitation, notificationDao);
+    }
+
+    static void expire(DelegateInvitationEntity invitation, NotificationDao notificationDao) {
         invitation.setStatus(DelegateInvitationEntity.Status.EXPIRED);
         invitation.setSenderNoticeAcknowledged(false);
         if (invitation.getActionableNotificationId() != null) {

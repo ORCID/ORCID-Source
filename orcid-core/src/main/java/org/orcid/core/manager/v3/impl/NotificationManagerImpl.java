@@ -36,6 +36,7 @@ import org.orcid.jaxb.model.v3.release.notification.custom.NotificationAdministr
 import org.orcid.jaxb.model.v3.release.notification.permission.*;
 import org.orcid.model.v3.release.notification.institutional_sign_in.NotificationInstitutionalConnection;
 import org.orcid.model.v3.release.notification.internal.NotificationFindMyStuff;
+import org.orcid.persistence.dao.DelegateInvitationDao;
 import org.orcid.persistence.dao.NotificationDao;
 import org.orcid.persistence.dao.ProfileDao;
 import org.orcid.persistence.dao.ProfileEventDao;
@@ -94,6 +95,9 @@ public class NotificationManagerImpl extends ManagerReadOnlyBaseImpl implements 
 
     @Resource
     private NotificationDao notificationDao;
+
+    @Resource
+    private DelegateInvitationDao delegateInvitationDao;
 
     @Resource
     private NotificationDao notificationDaoReadOnly;
@@ -762,6 +766,10 @@ public class NotificationManagerImpl extends ManagerReadOnlyBaseImpl implements 
                 fields.put("subject", delegate.getSubject());
                 fields.put("bodyHtml", delegate.getBodyHtml());
                 fields.put("bodyText", delegate.getBodyText());
+                String additionalEmail = delegateInvitationDao.findEnteredEmailByActionableNotificationId(delegate.getId());
+                if (additionalEmail != null) {
+                    fields.put("additionalEmail", additionalEmail);
+                }
                 result.getDelegateNotifications().add(fields);
             } else {
                 result.getNotifications().add(notificationAdapter.toNotification(notification));

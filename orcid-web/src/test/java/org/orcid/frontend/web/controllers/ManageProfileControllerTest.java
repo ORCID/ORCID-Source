@@ -1731,6 +1731,19 @@ public class ManageProfileControllerTest {
     }
 
     @Test
+    public void wellFormedUnknownOrcidWithInvalidChecksumReturnsNotFound() {
+        String orcid = "0101-0101-0101-0101";
+        DelegateInvitationSearchRequest request = new DelegateInvitationSearchRequest();
+        request.setLookupType("ORCID");
+        request.setValue(orcid);
+        when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(orcid)).thenReturn(false);
+
+        assertEquals("NOT_FOUND", controller.searchDelegateInvitation(request).getStatus());
+        verify(mockProfileEntityManagerReadOnly).isOrcidValidAsDelegate(orcid);
+        verify(mockDelegateInvitationManager, times(0)).checkEligibility(anyString(), anyString());
+    }
+
+    @Test
     public void delegateInvitationNoticesUseInvitationIds() {
         DelegateInvitationEntity invitation = new DelegateInvitationEntity();
         invitation.setId(42L);
@@ -1751,6 +1764,21 @@ public class ManageProfileControllerTest {
         String orcid = "0000-0002-1825-0097";
         DelegateInvitationEntity invitation = new DelegateInvitationEntity();
         invitation.setStatus(DelegateInvitationEntity.Status.DECLINED);
+        invitation.setRecipientOrcid(orcid);
+        when(mockDelegateInvitationManager.getUnacknowledgedNotices(USER_ORCID)).thenReturn(Arrays.asList(invitation));
+        when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(orcid)).thenReturn("Public Person");
+
+        DelegateInvitationNotice notice = controller.getDelegateInvitationNotices().get(0);
+
+        assertEquals(orcid, notice.getRecipientOrcid());
+        assertEquals("Public Person", notice.getRecipientName());
+    }
+
+    @Test
+    public void expiredOrcidNoticeContainsPublicRecipientDetails() {
+        String orcid = "0000-0002-1825-0097";
+        DelegateInvitationEntity invitation = new DelegateInvitationEntity();
+        invitation.setStatus(DelegateInvitationEntity.Status.EXPIRED);
         invitation.setRecipientOrcid(orcid);
         when(mockDelegateInvitationManager.getUnacknowledgedNotices(USER_ORCID)).thenReturn(Arrays.asList(invitation));
         when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(orcid)).thenReturn("Public Person");
@@ -1813,6 +1841,8 @@ public class ManageProfileControllerTest {
     @Test
     public void orcidDelegateSearchReturnsPublicRecordDetails() {
         String recipientOrcid = "0000-0002-1825-0097";
+        when(mockOrcidUrlManager.getBaseUrl()).thenReturn("https://dev.orcid.org/");
+        when(mockOrcidUrlManager.getPubBaseUrl()).thenReturn("https://pub.dev.orcid.org/v3.0");
         when(mockProfileEntityManagerReadOnly.isOrcidValidAsDelegate(eq(recipientOrcid))).thenReturn(true);
         when(mockDelegateInvitationManager.checkEligibility(eq(USER_ORCID), eq(recipientOrcid))).thenReturn(DelegateInvitationManager.Eligibility.AVAILABLE);
         when(mockRecordNameManagerReadOnlyV3.fetchDisplayablePublicName(eq(recipientOrcid))).thenReturn("Public Person");
@@ -1825,7 +1855,7 @@ public class ManageProfileControllerTest {
         assertEquals("FOUND", result.getStatus());
         assertEquals(recipientOrcid, result.getOrcid());
         assertEquals("Public Person", result.getPublicName());
-        assertEquals("https://orcid.org/" + recipientOrcid, result.getPublicRecordUrl());
+        assertEquals("https://dev.orcid.org/" + recipientOrcid, result.getPublicRecordUrl());
     }
 
     @Test
