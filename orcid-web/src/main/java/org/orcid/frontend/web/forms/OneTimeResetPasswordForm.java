@@ -19,6 +19,8 @@ public class OneTimeResetPasswordForm extends AuthChallenge {
     
     private List<String> errors;
 
+    private boolean canResend;
+
     public Text getNewPassword() {
         if (newPassword == null) {
             newPassword = new Text();
@@ -71,6 +73,14 @@ public class OneTimeResetPasswordForm extends AuthChallenge {
 
     public void setSuccessRedirectLocation(String successRedirectLocation) {
         this.successRedirectLocation = successRedirectLocation;
+    }
+
+    public boolean isCanResend() {
+        return canResend;
+    }
+
+    public void setCanResend(boolean canResend) {
+        this.canResend = canResend;
     }
 
 }

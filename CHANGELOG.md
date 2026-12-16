@@ -1,3 +1,20 @@
+## v3.27.1 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.0...v3.27.1)
+
+- [#7795](https://github.com/ORCID/ORCID-Source/pull/7795): PD-15091 Two recommendations from AI: use a cache that expires on notification…
+
+## v3.27.0 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.16...v3.27.0)
+
+## v3.26.16 - 2026-12-15
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.15...v3.26.16)
+
+- [#7808](https://github.com/ORCID/ORCID-Source/pull/7808): Transifex
+- [#7805](https://github.com/ORCID/ORCID-Source/pull/7805): PD-14467 Update transifex config file
+
 ## v3.26.15 - 2026-12-10
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.14...v3.26.15)

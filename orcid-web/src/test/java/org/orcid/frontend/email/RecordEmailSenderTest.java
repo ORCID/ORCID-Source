@@ -1,6 +1,7 @@
 package org.orcid.frontend.email;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +37,7 @@ import org.orcid.core.adapter.v3.JpaJaxbNotificationAdapter;
 import org.orcid.core.common.manager.EmailFrequencyManager;
 import org.orcid.core.constants.EmailConstants;
 import org.orcid.core.manager.EncryptionManager;
+import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.core.manager.ProfileEntityCacheManager;
 import org.orcid.core.manager.v3.EmailManager;
 import org.orcid.core.manager.v3.RecordNameManager;
@@ -54,6 +56,7 @@ import org.orcid.persistence.jpa.entities.ProfileEntity;
 import org.orcid.pojo.EmailListChange;
 import org.orcid.test.OrcidJUnit4ClassRunner;
 import org.orcid.utils.email.MailGunManager;
+import org.orcid.utils.ExpiringLinkService;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -83,12 +86,21 @@ public class RecordEmailSenderTest {
 
     @Mock
     private RedisClient mockRedisClient;
+
+    @Mock
+    private PasswordResetLinkManager mockPasswordResetLinkManager;
     
     @Resource
     RecordEmailSender recordEmailSender;
 
     @Resource
     private ApplicationContext applicationContext;
+
+    @Resource
+    private EncryptionManager encryptionManager;
+
+    @Resource
+    private ExpiringLinkService expiringLinkService;
 
     @Test
     public void sessionRepositoryIsAvailableToControllers() {
@@ -99,7 +111,7 @@ public class RecordEmailSenderTest {
     }
     
     @Before
-    public void before() {
+    public void before() throws Exception {
         MockitoAnnotations.initMocks(this);
         ProfileEntity p = new ProfileEntity();
         p.setLocale("EN");
@@ -118,6 +130,11 @@ public class RecordEmailSenderTest {
         ReflectionTestUtils.setField(recordEmailSender, "mailgunManager", mockMailGunManager);
         // expiringLinkService stays the real bean so the rendered bodies carry a genuine JWT.
         ReflectionTestUtils.setField(recordEmailSender, "redisClient", mockRedisClient);
+        ReflectionTestUtils.setField(recordEmailSender, "passwordResetLinkManager", mockPasswordResetLinkManager);
+        when(mockPasswordResetLinkManager.issueLatestToken(anyString(), any(PasswordResetLinkManager.TokenFactory.class)))
+                .thenAnswer(invocation -> ((PasswordResetLinkManager.TokenFactory) invocation.getArgument(1)).create());
+        when(mockPasswordResetLinkManager.issueLatestTokenIfCurrent(anyString(), anyString(), any(PasswordResetLinkManager.TokenFactory.class)))
+                .thenAnswer(invocation -> ((PasswordResetLinkManager.TokenFactory) invocation.getArgument(2)).create());
     }
 
     /** Builds a verified {@link Emails} list; the reset fan out reads it through getVerifiedEmails. */
@@ -313,6 +330,27 @@ public class RecordEmailSenderTest {
         for (String body : bodies.getAllValues()) {
             assertEquals(firstLink, resetLinkIn(body));
         }
+        assertFalse(firstLink.contains(submitted));
+        com.nimbusds.jwt.JWTClaimsSet claims = expiringLinkService.verifyToken(firstLink).getClaims();
+        assertEquals(ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION,
+                claims.getIntegerClaim(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM).intValue());
+        String encryptedRecipients = claims.getStringClaim(ExpiringLinkService.PASSWORD_RESET_RECIPIENTS_CLAIM);
+        assertEquals("[\"primary@test.orcid.org\",\"second@test.orcid.org\",\"third@test.orcid.org\"]",
+                encryptionManager.decryptForExternalUse(encryptedRecipients));
+    }
+
+    @Test
+    public void testResendPasswordResetEmailSendsToAllOriginalRecipientsIncludingRemovedAddresses() throws Exception {
+        String userOrcid = "0000-0000-0000-0003";
+        List<String> originalRecipients = java.util.Arrays.asList("removed@test.orcid.org", "current@test.orcid.org");
+        when(mockMailGunManager.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+
+        boolean sent = recordEmailSender.resendPasswordResetEmail(userOrcid, "expired.jwt", originalRecipients);
+
+        assertTrue(sent);
+        verify(mockPasswordResetLinkManager).issueLatestTokenIfCurrent(eq(userOrcid), eq("expired.jwt"), any(PasswordResetLinkManager.TokenFactory.class));
+        verify(mockMailGunManager).sendEmail(anyString(), eq("removed@test.orcid.org"), anyString(), anyString(), anyString());
+        verify(mockMailGunManager).sendEmail(anyString(), eq("current@test.orcid.org"), anyString(), anyString(), anyString());
     }
 
     private String resetLinkIn(String body) {
@@ -480,6 +518,31 @@ public class RecordEmailSenderTest {
 
         recordEmailSender.sendPasswordResetEmail(submitted, userOrcid);
 
+        verify(mockMailGunManager, times(2)).sendEmail(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    public void testResendPasswordResetEmailConfirmsWhenMailgunRejectsEveryRecipient() {
+        String userOrcid = "0000-0000-0000-0003";
+        when(mockMailGunManager.sendEmail(anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(false);
+
+        boolean sent = recordEmailSender.resendPasswordResetEmail(userOrcid, "expired.jwt",
+                java.util.Arrays.asList("removed@test.orcid.org", "current@test.orcid.org"));
+
+        assertTrue(sent);
+        verify(mockMailGunManager, times(2)).sendEmail(anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    public void testResendPasswordResetEmailConfirmsWhenMailgunThrowsForEveryRecipient() {
+        String userOrcid = "0000-0000-0000-0003";
+        List<String> recipients = java.util.Arrays.asList("removed@test.orcid.org", "current@test.orcid.org");
+        doThrow(new RuntimeException("mail service unavailable")).when(mockMailGunManager).sendEmail(anyString(), anyString(), anyString(), anyString(),
+                anyString());
+
+        boolean sent = recordEmailSender.resendPasswordResetEmail(userOrcid, "expired.jwt", recipients);
+
+        assertTrue(sent);
         verify(mockMailGunManager, times(2)).sendEmail(anyString(), anyString(), anyString(), anyString(), anyString());
     }
 

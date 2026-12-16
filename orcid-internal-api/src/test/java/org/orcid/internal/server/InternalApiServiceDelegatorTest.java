@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,6 +28,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.orcid.core.exception.OrcidAccessControlException;
+import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.core.manager.v3.MembersManager;
 import org.orcid.core.manager.v3.OrcidSecurityManager;
 import org.orcid.core.manager.v3.ProfileEntityManager;
@@ -78,6 +81,9 @@ public class InternalApiServiceDelegatorTest {
 
     @Mock
     private ExpiringLinkService expiringLinkService;
+
+    @Mock
+    private PasswordResetLinkManager passwordResetLinkManager;
 
     @Mock
     private RedisClient redisClient;
@@ -315,7 +321,7 @@ public class InternalApiServiceDelegatorTest {
     @Test
     public void accountRecoveryResetLinkTest() throws Exception {
         when(profileEntityManager.orcidExists(USER_ORCID)).thenReturn(true);
-        when(expiringLinkService.generateExpiringToken(USER_ORCID, 1440L, ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET)).thenReturn("jwt-token");
+        when(passwordResetLinkManager.issueLatestToken(eq(USER_ORCID), any(PasswordResetLinkManager.TokenFactory.class))).thenReturn("jwt-token");
         when(orcidUrlManager.getBaseUrl()).thenReturn("https://orcid.org");
         Response response = internalApiServiceDelegator.accountRecoveryResetLink(resetLinkRequest(USER_ORCID));
         assertNotNull(response);
@@ -327,6 +333,7 @@ public class InternalApiServiceDelegatorTest {
         assertNotNull(info.getExpiryDate());
         // Proves the expiry is wired from the Spring context rather than left at zero.
         assertTrue(info.getExpiryDate().after(info.getIssueDate()));
+        verify(passwordResetLinkManager).issueLatestToken(eq(USER_ORCID), any(PasswordResetLinkManager.TokenFactory.class));
     }
 
     @Test

@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.MediaType;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.math3.util.Pair;
 import org.orcid.core.manager.AdminManager;
+import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.core.manager.ProfileEntityCacheManager;
 import org.orcid.core.manager.TwoFactorAuthenticationManager;
 import org.orcid.core.manager.v3.*;
@@ -97,6 +98,9 @@ public class AdminController extends BaseController {
 
     @Resource
     private ExpiringLinkService expiringLinkService;
+
+    @Resource
+    private PasswordResetLinkManager passwordResetLinkManager;
 
     @Resource
     private RedisClient redisClient;
@@ -676,7 +680,12 @@ public class AdminController extends BaseController {
         if (!PojoUtil.isEmpty(orcid) && profileEntityManager.orcidExists(orcid)) {
             String token;
             try {
-                token = expiringLinkService.generateExpiringToken(orcid, adminJwtExpirationInMinutes, ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET);
+                final String resetOrcid = orcid;
+                Map<String, Object> claims = Collections.<String, Object>singletonMap(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM,
+                        ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION);
+                token = passwordResetLinkManager.issueLatestToken(orcid,
+                        () -> expiringLinkService.generateExpiringToken(resetOrcid, adminJwtExpirationInMinutes,
+                                ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET, claims));
                 profileHistoryEventManager.recordPasswordResetEmailGeneratedByAdmin(getCurrentUserOrcid(), orcid, OrcidRequestUtil.getIpAddress(serverRequest));
                 redisClient.set(PasswordResetTokenEntry.redisKey(orcid), new PasswordResetTokenEntry(token, false).serialize(), (int) (adminJwtExpirationInMinutes * 60));
             } catch (JOSEException e) {

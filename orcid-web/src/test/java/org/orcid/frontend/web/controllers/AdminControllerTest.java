@@ -9,6 +9,7 @@ import org.mockito.stubbing.Answer;
 import org.orcid.core.locale.LocaleManager;
 import org.orcid.core.manager.AdminManager;
 import org.orcid.core.manager.EncryptionManager;
+import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.core.manager.ProfileEntityCacheManager;
 import org.orcid.core.manager.TwoFactorAuthenticationManager;
 import org.orcid.core.manager.impl.OrcidUrlManager;
@@ -101,6 +102,9 @@ public class AdminControllerTest {
     private ExpiringLinkService expiringLinkServiceMock;
 
     @Mock
+    private PasswordResetLinkManager passwordResetLinkManagerMock;
+
+    @Mock
     private RedisClient redisClientMock;
 
     @Mock
@@ -169,6 +173,7 @@ public class AdminControllerTest {
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
         org.orcid.test.TargetProxyHelper.injectIntoProxy(adminController, "expiringLinkService", expiringLinkServiceMock);
+        org.orcid.test.TargetProxyHelper.injectIntoProxy(adminController, "passwordResetLinkManager", passwordResetLinkManagerMock);
         org.orcid.test.TargetProxyHelper.injectIntoProxy(adminController, "redisClient", redisClientMock);
         org.orcid.test.TargetProxyHelper.injectIntoProxy(adminController, "profileHistoryEventManager", profileHistoryEventManagerMock);
         org.orcid.test.TargetProxyHelper.injectIntoProxy(adminController, "adminJwtExpirationInMinutes", 1440L);
@@ -565,7 +570,10 @@ public class AdminControllerTest {
         form.setOrcidOrEmail(MEMBER_ID);
         
         when(profileEntityManagerMock.orcidExists(eq(MEMBER_ID))).thenReturn(true);
-        when(expiringLinkServiceMock.generateExpiringToken(eq(MEMBER_ID), eq(1440L), eq(ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET))).thenReturn("jwt-token");
+        when(expiringLinkServiceMock.generateExpiringToken(eq(MEMBER_ID), eq(1440L), eq(ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET), anyMap()))
+                .thenReturn("jwt-token");
+        when(passwordResetLinkManagerMock.issueLatestToken(eq(MEMBER_ID), any(PasswordResetLinkManager.TokenFactory.class)))
+                .thenAnswer(invocation -> ((PasswordResetLinkManager.TokenFactory) invocation.getArgument(1)).create());
         
         AdminResetPasswordLink result = adminController.resetPasswordLink(requestMock, responseMock, form);
         
