@@ -66,10 +66,9 @@ import org.orcid.utils.DateUtils;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.util.SerializationUtils;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.AmazonServiceException;
-import com.amazonaws.services.s3.model.S3ObjectSummary;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @SuppressWarnings("unchecked")
 @RunWith(OrcidJUnit4ClassRunner.class)
@@ -144,9 +143,9 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void recordSummary_AmazonClientExceptionTest() throws Exception {
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2RecordSummary(eq(orcid), any(Record.class));
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), any(ActivityType.class), any(Date.class), any());
+    public void recordSummary_S3ExceptionTest() throws Exception {
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2RecordSummary(eq(orcid), any(Record.class));
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), any(ActivityType.class), any(Date.class), any());
         try {
             process(orcid);
         } catch (Exception e) {
@@ -198,7 +197,7 @@ public class S3MessageProcessorAPIV2Test {
 
     @Test
     public void activities_EducationsFailTest() throws Exception {
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.EDUCATIONS), any(Date.class), any());
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.EDUCATIONS), any(Date.class), any());
 
         try {
             process(orcid);
@@ -218,7 +217,7 @@ public class S3MessageProcessorAPIV2Test {
 
     @Test
     public void activities_EmploymentsFailTest() throws Exception {
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.EMPLOYMENTS), any(Date.class), any());
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.EMPLOYMENTS), any(Date.class), any());
 
         try {
             process(orcid);
@@ -238,7 +237,7 @@ public class S3MessageProcessorAPIV2Test {
 
     @Test
     public void activities_FundingsFailTest() throws Exception {
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.FUNDINGS), any(Date.class), any());
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.FUNDINGS), any(Date.class), any());
 
         try {
             process(orcid);
@@ -258,7 +257,7 @@ public class S3MessageProcessorAPIV2Test {
 
     @Test
     public void activities_PeerReviewsFailTest() throws Exception {
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.PEER_REVIEWS), any(Date.class), any());
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.PEER_REVIEWS), any(Date.class), any());
 
         try {
             process(orcid);
@@ -278,7 +277,7 @@ public class S3MessageProcessorAPIV2Test {
 
     @Test
     public void activities_WorksFailTest() throws Exception {
-        doThrow(new AmazonClientException("error")).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.WORKS), any(Date.class), any());
+        doThrow(S3Exception.builder().message("error").build()).when(mock_s3Manager).uploadV2Activity(eq(orcid), any(String.class), eq(ActivityType.WORKS), any(Date.class), any());
 
         try {
             process(orcid);
@@ -360,8 +359,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeEducationsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeEducationsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.EDUCATIONS));
@@ -385,8 +384,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void removeEducationsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeEducationsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.EDUCATIONS));
@@ -411,8 +410,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void uploadEducationsBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void uploadEducationsBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -438,8 +437,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeAllEducationsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeAllEducationsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -504,8 +503,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeEmploymentsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeEmploymentsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.EMPLOYMENTS));
@@ -529,8 +528,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void removeEmploymentsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeEmploymentsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.EMPLOYMENTS));
@@ -555,8 +554,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void uploadEmploymentsBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void uploadEmploymentsBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -583,8 +582,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeAllEmploymentsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeAllEmploymentsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -648,8 +647,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeFundingsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeFundingsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.FUNDINGS));
@@ -673,8 +672,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void removeFundingsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeFundingsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.FUNDINGS));
@@ -699,8 +698,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void uploadFundingsBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void uploadFundingsBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -727,8 +726,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeAllFundingsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeAllFundingsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -792,8 +791,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removePeerReviewsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removePeerReviewsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.PEER_REVIEWS));
@@ -817,8 +816,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void removePeerReviewsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removePeerReviewsFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.PEER_REVIEWS));
@@ -843,8 +842,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void uploadPeerReviewBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void uploadPeerReviewBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -871,8 +870,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeAllPeerReviewsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeAllPeerReviewsTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -936,8 +935,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeWorksTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeWorksTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.WORKS));
@@ -961,8 +960,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void removeWorksFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeWorksFailTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Remove one
         when(mock_orcid20ApiClient.fetchPublicRecord(any())).thenReturn(getRecord());
         when(mock_s3Manager.searchActivities(eq(orcid), eq(APIVersion.V2))).thenReturn(getMapOfActivities_AddOneExtraOfType(ActivityType.WORKS));
@@ -987,8 +986,8 @@ public class S3MessageProcessorAPIV2Test {
     }
     
     @Test
-    public void uploadWorksBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void uploadWorksBecauseLastModifiedChangedTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -1015,8 +1014,8 @@ public class S3MessageProcessorAPIV2Test {
     }
 
     @Test
-    public void removeAllWorksTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, AmazonServiceException, JsonProcessingException,
-            AmazonClientException, JAXBException {
+    public void removeAllWorksTest() throws LockedRecordException, DeprecatedRecordException, ExecutionException, JsonProcessingException,
+            JAXBException {
         // Last modified changed
         Record r = getRecord();
         // Assumes there is only one element
@@ -1042,7 +1041,7 @@ public class S3MessageProcessorAPIV2Test {
         assertTrue(argument.isEmpty());
     }
     
-    private void verifyUploadIsCalledForSummaryAndActivities() throws AmazonServiceException, JsonProcessingException, AmazonClientException, JAXBException {
+    private void verifyUploadIsCalledForSummaryAndActivities() throws JsonProcessingException, JAXBException {
         verify(mock_s3Manager, times(1)).uploadV2RecordSummary(eq(orcid), any());
         verify(mock_s3Manager, times(1)).uploadV2Activity(eq(orcid), eq("0"), eq(ActivityType.EDUCATIONS), any(Date.class), any());
         verify(mock_s3Manager, times(1)).uploadV2Activity(eq(orcid), eq("0"), eq(ActivityType.EMPLOYMENTS), any(Date.class), any());
@@ -1052,7 +1051,7 @@ public class S3MessageProcessorAPIV2Test {
         verify(mock_s3Manager, times(0)).removeV2Activity(any(), any(), any());
     }
 
-    private void verifyErrorAndClearWasntCalled() throws AmazonServiceException, JsonProcessingException, AmazonClientException, JAXBException {
+    private void verifyErrorAndClearWasntCalled() throws JsonProcessingException, JAXBException {
         verify(mock_s3Manager, times(0)).uploadV2OrcidError(any(), any());
         verify(mock_s3Manager, times(0)).clearV2ActivitiesByType(any(), any());
     }
@@ -1153,20 +1152,20 @@ public class S3MessageProcessorAPIV2Test {
         return SerializationUtils.serialize(w);
     }
 
-    private Map<ActivityType, Map<String, S3ObjectSummary>> getEmptyMapOfActivities() {
-        Map<ActivityType, Map<String, S3ObjectSummary>> activitiesOnS3 = new HashMap<ActivityType, Map<String, S3ObjectSummary>>();
+    private Map<ActivityType, Map<String, S3Object>> getEmptyMapOfActivities() {
+        Map<ActivityType, Map<String, S3Object>> activitiesOnS3 = new HashMap<ActivityType, Map<String, S3Object>>();
 
-        Map<String, S3ObjectSummary> distinctions = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> educations = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> employments = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> invitedPositions = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> fundings = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> memberships = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> peerReviews = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> qualifications = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> researchResources = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> services = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> works = new HashMap<String, S3ObjectSummary>();
+        Map<String, S3Object> distinctions = new HashMap<String, S3Object>();
+        Map<String, S3Object> educations = new HashMap<String, S3Object>();
+        Map<String, S3Object> employments = new HashMap<String, S3Object>();
+        Map<String, S3Object> invitedPositions = new HashMap<String, S3Object>();
+        Map<String, S3Object> fundings = new HashMap<String, S3Object>();
+        Map<String, S3Object> memberships = new HashMap<String, S3Object>();
+        Map<String, S3Object> peerReviews = new HashMap<String, S3Object>();
+        Map<String, S3Object> qualifications = new HashMap<String, S3Object>();
+        Map<String, S3Object> researchResources = new HashMap<String, S3Object>();
+        Map<String, S3Object> services = new HashMap<String, S3Object>();
+        Map<String, S3Object> works = new HashMap<String, S3Object>();
 
         activitiesOnS3.put(ActivityType.DISTINCTIONS, distinctions);
         activitiesOnS3.put(ActivityType.EDUCATIONS, educations);
@@ -1182,11 +1181,10 @@ public class S3MessageProcessorAPIV2Test {
         return activitiesOnS3;
     }
 
-    private Map<ActivityType, Map<String, S3ObjectSummary>> getMapOfActivities() {
+    private Map<ActivityType, Map<String, S3Object>> getMapOfActivities() {
         String putCode = String.valueOf(0L);
-        S3ObjectSummary s3ObjectSummary = new S3ObjectSummary();
-        s3ObjectSummary.setLastModified(dateNow);
-        Map<ActivityType, Map<String, S3ObjectSummary>> activitiesOnS3 = getEmptyMapOfActivities();
+        S3Object s3ObjectSummary = S3Object.builder().lastModified(dateNow.toInstant()).build();
+        Map<ActivityType, Map<String, S3Object>> activitiesOnS3 = getEmptyMapOfActivities();
         activitiesOnS3.get(ActivityType.DISTINCTIONS).put(putCode, s3ObjectSummary);
         activitiesOnS3.get(ActivityType.EDUCATIONS).put(putCode, s3ObjectSummary);
         activitiesOnS3.get(ActivityType.EMPLOYMENTS).put(putCode, s3ObjectSummary);
@@ -1201,11 +1199,10 @@ public class S3MessageProcessorAPIV2Test {
         return activitiesOnS3;
     }
 
-    private Map<ActivityType, Map<String, S3ObjectSummary>> getMapOfActivities_AddOneExtraOfType(ActivityType t) {
+    private Map<ActivityType, Map<String, S3Object>> getMapOfActivities_AddOneExtraOfType(ActivityType t) {
         String putCode = String.valueOf(1L);
-        S3ObjectSummary s3ObjectSummary = new S3ObjectSummary();
-        s3ObjectSummary.setLastModified(dateAfter);
-        Map<ActivityType, Map<String, S3ObjectSummary>> activitiesOnS3 = getMapOfActivities();
+        S3Object s3ObjectSummary = S3Object.builder().lastModified(dateAfter.toInstant()).build();
+        Map<ActivityType, Map<String, S3Object>> activitiesOnS3 = getMapOfActivities();
         switch (t) {
         case DISTINCTIONS:
             activitiesOnS3.get(ActivityType.DISTINCTIONS).put(putCode, s3ObjectSummary);
