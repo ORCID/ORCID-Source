@@ -1,3 +1,9 @@
+## v3.27.4 - 2026-12-17
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.3...v3.27.4)
+
+- [#7779](https://github.com/ORCID/ORCID-Source/pull/7779): Bump org.json:json from 20240303 to 20260719 in /orcid-core
+
 ## v3.27.3 - 2026-12-16
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.2...v3.27.3)
