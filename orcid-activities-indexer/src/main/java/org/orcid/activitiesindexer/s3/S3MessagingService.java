@@ -16,11 +16,9 @@
  */
 package org.orcid.activitiesindexer.s3;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.util.Date;
 
-import jakarta.xml.bind.JAXBException;
+import jakarta.annotation.PreDestroy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,23 +26,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.AmazonServiceException;
-import com.amazonaws.auth.AWSCredentials;
-import com.amazonaws.auth.BasicAWSCredentials;
-import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.AmazonS3Client;
-import com.amazonaws.services.s3.model.ListObjectsV2Request;
-import com.amazonaws.services.s3.model.ListObjectsV2Result;
-import com.amazonaws.services.s3.model.ObjectMetadata;
-import com.amazonaws.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 @Component
 public class S3MessagingService {
 
-    Logger LOG = LoggerFactory.getLogger(S3MessagingService.class);
+    private static final Logger LOG = LoggerFactory.getLogger(S3MessagingService.class);
 
-    private final AmazonS3 s3;
+    private final S3Client s3;
 
     private final String bucketName;
 
@@ -62,16 +60,32 @@ public class S3MessagingService {
      */
     @Autowired
     public S3MessagingService(@Value("${org.orcid.message-listener.s3.secretKey}") String secretKey,
-            @Value("${org.orcid.message-listener.s3.accessKey}") String accessKey, @Value("${org.orcid.message-listener.index.bucket_name}") String bucketName)
-            throws JAXBException {
+            @Value("${org.orcid.message-listener.s3.accessKey}") String accessKey,
+            @Value("${org.orcid.message-listener.index.bucket_name}") String bucketName) {
+        this(bucketName, createClient(accessKey, secretKey));
+    }
+
+    S3MessagingService(String bucketName, S3Client s3) {
+        this.s3 = s3;
+        this.bucketName = bucketName;
+    }
+
+    private static S3Client createClient(String accessKey, String secretKey) {
         try {
-            AWSCredentials credentials = new BasicAWSCredentials(accessKey, secretKey);
-            this.s3 = new AmazonS3Client(credentials);
-            this.bucketName = bucketName;
-        } catch (Exception e) {
+            return S3Client.builder()
+                    .region(Region.US_EAST_1)
+                    .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
+                    .httpClientBuilder(UrlConnectionHttpClient.builder())
+                    .build();
+        } catch (RuntimeException e) {
             LOG.error("Unable to connect to the Amazon S3 service", e);
             throw e;
         }
+    }
+
+    @PreDestroy
+    public void close() {
+        s3.close();
     }
 
     /**
@@ -87,30 +101,31 @@ public class S3MessagingService {
      * @return true if the element was correctly sent to the bucket
      * 
      **/
-    public boolean send(String bucketName, String elementName, byte[] elementContent, String contentType) throws AmazonClientException, AmazonServiceException {
-        InputStream is = new ByteArrayInputStream(elementContent);
-        ObjectMetadata metadata = new ObjectMetadata();
-        metadata.setContentType(contentType);
-        metadata.setContentLength(elementContent.length);
-        s3.putObject(new PutObjectRequest(bucketName, elementName, is, metadata));
+    public boolean send(String bucketName, String elementName, byte[] elementContent, String contentType) {
+        putItem(bucketName, elementName, elementContent, contentType);
         return true;
     }
 
-    public boolean send(String elementName, byte[] elementContent, String contentType, Date lastModified) throws AmazonClientException, AmazonServiceException {
-        InputStream is = new ByteArrayInputStream(elementContent);
-        ObjectMetadata metadata = new ObjectMetadata();
-        metadata.setContentType(contentType);
-        metadata.setContentLength(elementContent.length);
-        metadata.setLastModified(lastModified);
-        s3.putObject(new PutObjectRequest(this.bucketName, elementName, is, metadata));
+    public boolean send(String elementName, byte[] elementContent, String contentType, Date lastModified) {
+        putItem(bucketName, elementName, elementContent, contentType);
         return true;
     }
 
-    public ListObjectsV2Result listObjects(ListObjectsV2Request request) {
+    private void putItem(String bucketName, String elementName, byte[] elementContent, String contentType) {
+        PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(elementName)
+                .contentType(contentType)
+                .contentLength((long) elementContent.length)
+                .build();
+        s3.putObject(request, RequestBody.fromBytes(elementContent));
+    }
+
+    public ListObjectsV2Response listObjects(ListObjectsV2Request request) {
         return s3.listObjectsV2(request);
     }
 
-    public void removeElement(String elementName) throws AmazonClientException, AmazonServiceException {
-        s3.deleteObject(this.bucketName, elementName);
+    public void removeElement(String elementName) {
+        s3.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(elementName).build());
     }
 }

@@ -47,14 +47,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.services.s3.model.ListObjectsV2Request;
-import com.amazonaws.services.s3.model.ListObjectsV2Result;
-import com.amazonaws.services.s3.model.S3ObjectSummary;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.module.jaxb.JaxbAnnotationModule;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 @Component
 public class S3Manager {
@@ -154,54 +153,54 @@ public class S3Manager {
         }
     }
 
-    public void setErrorOnActivitiesBucket(String orcid, OrcidError error) throws AmazonClientException, IOException, JAXBException {
+    public void setErrorOnActivitiesBucket(String orcid, OrcidError error) throws IOException, JAXBException {
         putJsonElement(orcid, error, true);
         putXmlElement(orcid, error, true);
     }
 
     @Deprecated
-    private void putJsonElement(String orcid, OrcidMessage profile) throws AmazonClientException, JsonProcessingException {
+    private void putJsonElement(String orcid, OrcidMessage profile) throws JsonProcessingException {
         String bucket = getBucketName("api-1-2", "json", orcid);
         s3MessagingService.send(bucket, orcid + ".json", toJson(profile), MediaType.APPLICATION_JSON);
     }
 
     @Deprecated
-    private void putXmlElement(String orcid, OrcidMessage profile) throws AmazonClientException, IOException, JAXBException {
+    private void putXmlElement(String orcid, OrcidMessage profile) throws IOException, JAXBException {
         String bucket = getBucketName("api-1-2", "xml", orcid);
         s3MessagingService.send(bucket, orcid + ".xml", toXML(profile), MediaType.APPLICATION_XML);
     }
 
-    private void putJsonElement(String orcid, OrcidDeprecated error) throws AmazonClientException, JsonProcessingException {
+    private void putJsonElement(String orcid, OrcidDeprecated error) throws JsonProcessingException {
         String bucket = getBucketName("api-1-2", "json", orcid);
         s3MessagingService.send(bucket, orcid + ".json", toJson(error), MediaType.APPLICATION_JSON);
     }
 
-    private void putXmlElement(String orcid, OrcidDeprecated error) throws AmazonClientException, IOException, JAXBException {
+    private void putXmlElement(String orcid, OrcidDeprecated error) throws IOException, JAXBException {
         String bucket = getBucketName("api-1-2", "xml", orcid);
         s3MessagingService.send(bucket, orcid + ".xml", toXML(error), MediaType.APPLICATION_XML);
     }
 
-    private void putJsonElement(String orcid, Record record) throws AmazonClientException, JsonProcessingException {
+    private void putJsonElement(String orcid, Record record) throws JsonProcessingException {
         String bucket = getBucketName("api-2-0", "json", orcid);
         s3MessagingService.send(bucket, orcid + ".json", toJson(record), MediaType.APPLICATION_JSON);
     }
 
-    private void putXmlElement(String orcid, Record record) throws AmazonClientException, IOException, JAXBException {
+    private void putXmlElement(String orcid, Record record) throws IOException, JAXBException {
         String bucket = getBucketName("api-2-0", "xml", orcid);
         s3MessagingService.send(bucket, orcid + ".xml", toXML(record), MediaType.APPLICATION_XML);
     }
 
-    private void putJsonElement(String orcid, ActivitiesSummary as) throws AmazonClientException, JsonProcessingException {
+    private void putJsonElement(String orcid, ActivitiesSummary as) throws JsonProcessingException {
         String bucket = getBucketName("api-2-0-activities", "json", orcid);
         s3MessagingService.send(bucket, orcid + "_activities.json", toJson(as), MediaType.APPLICATION_JSON);
     }
 
-    private void putXmlElement(String orcid, ActivitiesSummary as) throws AmazonClientException, IOException, JAXBException {
+    private void putXmlElement(String orcid, ActivitiesSummary as) throws IOException, JAXBException {
         String bucket = getBucketName("api-2-0-activities", "xml", orcid);
         s3MessagingService.send(bucket, orcid + "_activities.xml", toXML(as), MediaType.APPLICATION_XML);
     }
 
-    private void putJsonElement(String orcid, OrcidError error, boolean activities) throws AmazonClientException, JsonProcessingException {
+    private void putJsonElement(String orcid, OrcidError error, boolean activities) throws JsonProcessingException {
         if (activities) {
             String bucket = getBucketName("api-2-0-activities", "json", orcid);
             s3MessagingService.send(bucket, orcid + "_activities.json", toJson(error), MediaType.APPLICATION_JSON);
@@ -211,7 +210,7 @@ public class S3Manager {
         }
     }
 
-    private void putXmlElement(String orcid, OrcidError error, boolean activities) throws AmazonClientException, IOException, JAXBException {
+    private void putXmlElement(String orcid, OrcidError error, boolean activities) throws IOException, JAXBException {
         if (activities) {
             String bucket = getBucketName("api-2-0-activities", "xml", orcid);
             s3MessagingService.send(bucket, orcid + "_activities.xml", toXML(error), MediaType.APPLICATION_XML);
@@ -296,14 +295,14 @@ public class S3Manager {
         s3MessagingService.send(jsonElementName, jsonElement, MediaType.APPLICATION_JSON, lastModified);
     }
 
-    public Map<ActivityType, Map<String, S3ObjectSummary>> searchActivities(String orcid) {
-        Map<ActivityType, Map<String, S3ObjectSummary>> activitiesOnS3 = new HashMap<ActivityType, Map<String, S3ObjectSummary>>();
+    public Map<ActivityType, Map<String, S3Object>> searchActivities(String orcid) {
+        Map<ActivityType, Map<String, S3Object>> activitiesOnS3 = new HashMap<ActivityType, Map<String, S3Object>>();
 
-        Map<String, S3ObjectSummary> educations = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> employments = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> fundings = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> works = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> peerReviews = new HashMap<String, S3ObjectSummary>();
+        Map<String, S3Object> educations = new HashMap<String, S3Object>();
+        Map<String, S3Object> employments = new HashMap<String, S3Object>();
+        Map<String, S3Object> fundings = new HashMap<String, S3Object>();
+        Map<String, S3Object> works = new HashMap<String, S3Object>();
+        Map<String, S3Object> peerReviews = new HashMap<String, S3Object>();
 
         activitiesOnS3.put(ActivityType.EDUCATIONS, educations);
         activitiesOnS3.put(ActivityType.EMPLOYMENTS, employments);
@@ -312,30 +311,30 @@ public class S3Manager {
         activitiesOnS3.put(ActivityType.PEER_REVIEWS, peerReviews);
 
         String prefix = buildPrefix(orcid);
-        final ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getBucketName()).withPrefix(prefix).withMaxKeys(maxElements);
-        ListObjectsV2Result objects;
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getBucketName()).prefix(prefix).maxKeys(maxElements).build();
+        ListObjectsV2Response objects;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String activityPath = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String activityPath = object.key();
                 String putCode = getActivityPutCode(activityPath);
                 // To improve performance, sort these if/else based on
                 // https://orcid.org/statistics, were the type with more
                 // elements should go on top
                 if (activityPath.contains(ActivityType.WORKS.getPathDiscriminator())) {
-                    works.put(putCode, objectSummary);
+                    works.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.EDUCATIONS.getPathDiscriminator())) {
-                    educations.put(putCode, objectSummary);
+                    educations.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.EMPLOYMENTS.getPathDiscriminator())) {
-                    employments.put(putCode, objectSummary);
+                    employments.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.FUNDINGS.getPathDiscriminator())) {
-                    fundings.put(putCode, objectSummary);
+                    fundings.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.PEER_REVIEWS.getPathDiscriminator())) {
-                    peerReviews.put(putCode, objectSummary);
+                    peerReviews.put(putCode, object);
                 }
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
 
         return activitiesOnS3;
     }
@@ -349,16 +348,16 @@ public class S3Manager {
 
     public void clearActivities(String orcid) {
         String prefix = orcid.substring(16) + "/activities/" + orcid;
-        final ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getBucketName()).withPrefix(prefix).withMaxKeys(maxElements);
-        ListObjectsV2Result objects;
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getBucketName()).prefix(prefix).maxKeys(maxElements).build();
+        ListObjectsV2Response objects;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String elementName = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String elementName = object.key();
                 s3MessagingService.removeElement(elementName);
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
     }
 
     public void clearActivitiesByType(String orcid, ActivityType type) {
@@ -369,17 +368,17 @@ public class S3Manager {
     }
 
     private void removeElements(String prefix) {
-        ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getBucketName()).withPrefix(prefix).withMaxKeys(maxElements);
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getBucketName()).prefix(prefix).maxKeys(maxElements).build();
 
-        ListObjectsV2Result objects;
+        ListObjectsV2Response objects;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String elementName = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String elementName = object.key();
                 s3MessagingService.removeElement(elementName);
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
     }
 
     private String getElementName(String orcid, String format) {

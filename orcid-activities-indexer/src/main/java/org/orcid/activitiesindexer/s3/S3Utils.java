@@ -16,11 +16,16 @@
  */
 package org.orcid.activitiesindexer.s3;
 
-import com.amazonaws.auth.AWSCredentials;
-import com.amazonaws.auth.BasicAWSCredentials;
-import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.AmazonS3Client;
-import com.amazonaws.services.s3.model.Region;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.BucketLocationConstraint;
+import software.amazon.awssdk.services.s3.model.CreateBucketConfiguration;
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 public class S3Utils {
 
@@ -38,32 +43,45 @@ public class S3Utils {
 
     // Create S3 buckets for a given prefix
     public static void createBuckets(String bucketPrefix, String accessKey, String secretKey) {
-        AWSCredentials credentials = new BasicAWSCredentials(accessKey, secretKey);
-        AmazonS3 s3 = new AmazonS3Client(credentials);
+        try (S3Client s3 = S3Client.builder()
+                .region(Region.EU_WEST_1)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
+                .build()) {
 
-        String api12JsonPrefix = bucketPrefix + "-api-1-2-json-";
-        String api12XMLPrefix = bucketPrefix + "-api-1-2-xml-";
-        String api20JsonPrefix = bucketPrefix + "-api-2-0-json-";
-        String api20XMLPrefix = bucketPrefix + "-api-2-0-xml-";
+            String api12JsonPrefix = bucketPrefix + "-api-1-2-json-";
+            String api12XMLPrefix = bucketPrefix + "-api-1-2-xml-";
+            String api20JsonPrefix = bucketPrefix + "-api-2-0-json-";
+            String api20XMLPrefix = bucketPrefix + "-api-2-0-xml-";
 
-        for (int i = 0; i <= 10; i++) {
-            char lastCharacter = (i == 10 ? 'x' : Character.forDigit(i, 10));
+            for (int i = 0; i <= 10; i++) {
+                char lastCharacter = (i == 10 ? 'x' : Character.forDigit(i, 10));
 
-            if (!s3.doesBucketExist(api12JsonPrefix + lastCharacter)) {
-                s3.createBucket((api12JsonPrefix + lastCharacter), Region.EU_Ireland);
+                createBucketIfMissing(s3, api12JsonPrefix + lastCharacter);
+
+                createBucketIfMissing(s3, api12XMLPrefix + lastCharacter);
+
+                createBucketIfMissing(s3, api20JsonPrefix + lastCharacter);
+
+                createBucketIfMissing(s3, api20XMLPrefix + lastCharacter);
             }
+        }
+    }
 
-            if (!s3.doesBucketExist(api12XMLPrefix + lastCharacter)) {
-                s3.createBucket((api12XMLPrefix + lastCharacter), Region.EU_Ireland);
+    static void createBucketIfMissing(S3Client s3, String bucketName) {
+        try {
+            s3.headBucket(HeadBucketRequest.builder().bucket(bucketName).build());
+        } catch (S3Exception e) {
+            String errorCode = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+            if (e.statusCode() != 404 && !"NoSuchBucket".equals(errorCode) && !"NotFound".equals(errorCode)) {
+                throw e;
             }
-
-            if (!s3.doesBucketExist(api20JsonPrefix + lastCharacter)) {
-                s3.createBucket((api20JsonPrefix + lastCharacter), Region.EU_Ireland);
-            }
-
-            if (!s3.doesBucketExist(api20XMLPrefix + lastCharacter)) {
-                s3.createBucket((api20XMLPrefix + lastCharacter), Region.EU_Ireland);
-            }
+            s3.createBucket(CreateBucketRequest.builder()
+                    .bucket(bucketName)
+                    .createBucketConfiguration(CreateBucketConfiguration.builder()
+                            .locationConstraint(BucketLocationConstraint.EU_WEST_1)
+                            .build())
+                    .build());
         }
     }
 }
