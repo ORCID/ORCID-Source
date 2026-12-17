@@ -40,7 +40,6 @@ the software.
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <servlet.port>9437</servlet.port>
         <ajp.port>9438</ajp.port>
-        <aws.version>1.12.797</aws.version>
         <!-- AWS SDK v2, required for AWS End User Messaging Notify (pinpoint-sms-voice-v2 SendNotifyTextMessage).
              Must be a release that includes Notify (GA March 2026). Verify against the artifacts available to the build. -->
         <awssdk.version>2.57.11</awssdk.version>
@@ -879,11 +878,10 @@ the software.
                <version>${project.version}</version>
             </dependency>
             <!-- AWS -->
-            <!-- https://mvnrepository.com/artifact/com.amazonaws/aws-java-sdk-bom -->
             <dependency>
-                <groupId>com.amazonaws</groupId>
-                <artifactId>aws-java-sdk-s3</artifactId>
-                <version>${aws.version}</version>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>s3</artifactId>
+                <version>${awssdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>software.amazon.awssdk</groupId>
