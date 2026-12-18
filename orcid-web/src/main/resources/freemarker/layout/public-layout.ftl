@@ -172,7 +172,12 @@
                                         <li><a href="https://support.orcid.org/hc/en-us/requests/new"><@orcid.msg 'wp-infosite-header.contactSupport'/></a></li>
                                         <li><a href="{{aboutUri}}/orcid-dispute-procedures"><@orcid.msg 'wp-infosite-header.disputeProcedures'/></a></li>
                                         <li><a href="{{aboutUri}}/trademark-and-id-display-guidelines/"><@orcid.msg 'wp-infosite-header.brandGuidelines'/></a></li>
+                                        <@orcid.checkFeatureStatus featureName='COOKIE_YES_CONSENT'>
+                                        <li><a id="cky-revisit-btn" href="" onclick="if (typeof revisitCkyConsent === 'function') { revisitCkyConsent(); } return false;"><@orcid.msg 'wp-infosite-header.cookieSettings'/></a></li>
+                                        </@orcid.checkFeatureStatus>
+                                        <@orcid.checkFeatureStatus featureName='COOKIE_YES_CONSENT' enabled=false>
                                         <li><a id="ot-sdk-btn" class="ot-sdk-show-settings"><@orcid.msg 'wp-infosite-header.cookieSettings'/></a></li>
+                                        </@orcid.checkFeatureStatus>
                                     </ul>
                                 </nav>
                             </div>
