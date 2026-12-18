@@ -1,3 +1,11 @@
+## v3.27.5 - 2026-12-18
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.4...v3.27.5)
+
+- [#7828](https://github.com/ORCID/ORCID-Source/pull/7828): Fix reproducible frontend dependency installation
+- [#7820](https://github.com/ORCID/ORCID-Source/pull/7820): Revert "Bump org.json:json from 20240303 to 20260719 in /orcid-core"
+- [#7818](https://github.com/ORCID/ORCID-Source/pull/7818): New endpoint to provide HTML
+
 ## v3.27.4 - 2026-12-17
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.3...v3.27.4)
