@@ -42,13 +42,13 @@
                         <phase>generate-resources</phase>
                     </execution>
                     <execution>
-                        <id>npm install</id>
+                        <id>npm ci</id>
                         <goals>
                             <goal>npm</goal>
                         </goals>
                         <phase>generate-resources</phase>
                         <configuration>
-                            <arguments>--production=false install</arguments>
+                            <arguments>--production=false ci</arguments>
                         </configuration>
                     </execution>
                     <!-- ensure watch is set to false, or run webpack manually
