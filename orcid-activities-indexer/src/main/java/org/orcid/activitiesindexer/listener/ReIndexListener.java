@@ -23,16 +23,12 @@ import java.util.concurrent.Executors;
 import jakarta.annotation.Resource;
 import jakarta.jms.Message;
 import jakarta.jms.MessageListener;
-import jakarta.xml.bind.JAXBException;
 
 import org.orcid.activitiesindexer.s3.S3MessageProcessor;
 import org.orcid.utils.listener.LastModifiedMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-
-import com.amazonaws.AmazonClientException;
-import com.fasterxml.jackson.core.JsonProcessingException;
 
 public class ReIndexListener extends BaseListener implements MessageListener {
 
@@ -54,9 +50,6 @@ public class ReIndexListener extends BaseListener implements MessageListener {
      * Processes messages on receipt.
      * 
      * @param map
-     * @throws JsonProcessingException 
-     * @throws JAXBException 
-     * @throws AmazonClientException 
      */
     @Override
     public void onMessage(Message message) {
