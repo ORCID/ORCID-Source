@@ -61,8 +61,9 @@ public class S3MessagingService {
     @Autowired
     public S3MessagingService(@Value("${org.orcid.message-listener.s3.secretKey}") String secretKey,
             @Value("${org.orcid.message-listener.s3.accessKey}") String accessKey,
-            @Value("${org.orcid.message-listener.index.bucket_name}") String bucketName) {
-        this(bucketName, createClient(accessKey, secretKey));
+            @Value("${org.orcid.message-listener.index.bucket_name}") String bucketName,
+            @Value("${org.orcid.aws.region:us-east-2}") String awsRegion) {
+        this(bucketName, createClient(accessKey, secretKey, awsRegion));
     }
 
     S3MessagingService(String bucketName, S3Client s3) {
@@ -70,11 +71,12 @@ public class S3MessagingService {
         this.bucketName = bucketName;
     }
 
-    private static S3Client createClient(String accessKey, String secretKey) {
+    private static S3Client createClient(String accessKey, String secretKey, String awsRegion) {
         try {
             return S3Client.builder()
-                    .region(Region.US_EAST_1)
+                    .region(Region.of(awsRegion == null || awsRegion.isBlank() ? Region.US_EAST_2.id() : awsRegion))
                     .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
+                    .crossRegionAccessEnabled(true)
                     .httpClientBuilder(UrlConnectionHttpClient.builder())
                     .build();
         } catch (RuntimeException e) {

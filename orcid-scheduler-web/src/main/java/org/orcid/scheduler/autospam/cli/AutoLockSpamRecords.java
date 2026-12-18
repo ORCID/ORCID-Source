@@ -72,6 +72,9 @@ public class AutoLockSpamRecords {
     @Value("${org.orcid.scheduler.aws.file:orcidspam.csv}")
     private String ORCID_S3_SPAM_FILE;
 
+    @Value("${org.orcid.aws.region:us-east-2}")
+    private String awsRegion = Region.US_EAST_2.id();
+
     @Value("${org.orcid.scheduler.autospam.enabled:false}")
     private boolean AUTOSPAM_ENABLED;
 
@@ -213,7 +216,7 @@ public class AutoLockSpamRecords {
         return subset;
     }
 
-    ArrayList<String> getAllSpamIDs(boolean fromS3) throws IOException {
+    private ArrayList<String> getAllSpamIDs(boolean fromS3) throws IOException {
         if (fromS3) {
             try (S3Client s3 = createS3Client();
                     ResponseInputStream<GetObjectResponse> response = s3.getObject(GetObjectRequest.builder()
@@ -235,8 +238,9 @@ public class AutoLockSpamRecords {
 
     protected S3Client createS3Client() {
         return S3Client.builder()
-                .region(Region.US_EAST_2)
+                .region(Region.of(awsRegion == null || awsRegion.isBlank() ? Region.US_EAST_2.id() : awsRegion))
                 .credentialsProvider(DefaultCredentialsProvider.create())
+                .crossRegionAccessEnabled(true)
                 .httpClientBuilder(UrlConnectionHttpClient.builder())
                 .build();
     }

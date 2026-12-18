@@ -45,9 +45,9 @@ public class S3MessagingService {
             @Value("${org.orcid.message-listener.index.activities.bucket_name}") String activitiesBucketName,
             @Value("${org.orcid.message-listener.index.summaries.v3.bucket_name}") String v3SummariesBucketName, 
             @Value("${org.orcid.message-listener.index.activities.v3.bucket_name}") String v3ActivitiesBucketName,
-            @Value("${org.orcid.message-listener.index.use_eu_west_1:false}") Boolean useEuWest1) {
+            @Value("${org.orcid.aws.region:us-east-2}") String awsRegion) {
         this(summariesBucketName, activitiesBucketName, v3SummariesBucketName, v3ActivitiesBucketName,
-                createClient(useEuWest1));
+                createClient(awsRegion));
     }
 
     S3MessagingService(String summariesBucketName, String activitiesBucketName, String v3SummariesBucketName,
@@ -59,15 +59,16 @@ public class S3MessagingService {
         this.v3SummariesBucketName = v3SummariesBucketName;
     }
 
-    private static S3Client createClient(Boolean useEuWest1) {
+    private static S3Client createClient(String awsRegion) {
         try {
-            Region region = Boolean.TRUE.equals(useEuWest1) ? Region.EU_WEST_1 : Region.US_EAST_2;
+            Region region = Region.of(awsRegion == null || awsRegion.isBlank() ? Region.US_EAST_2.id() : awsRegion);
 
             LOG.warn("Using AWS region {}", region.id());
 
             return S3Client.builder()
                     .region(region)
                     .credentialsProvider(DefaultCredentialsProvider.create())
+                    .crossRegionAccessEnabled(true)
                     .httpClientBuilder(UrlConnectionHttpClient.builder())
                     .build();
         } catch (RuntimeException e) {

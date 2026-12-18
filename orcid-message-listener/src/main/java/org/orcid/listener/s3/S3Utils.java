@@ -27,11 +27,8 @@ public class S3Utils {
 
     // Create S3 buckets for a given prefix
     public static void createBuckets(String bucketPrefix, String accessKey, String secretKey) {
-        try (S3Client s3 = S3Client.builder()
-                .region(Region.EU_WEST_1)
-                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
-                .httpClientBuilder(UrlConnectionHttpClient.builder())
-                .build()) {
+        Region region = configuredRegion();
+        try (S3Client s3 = createS3Client(accessKey, secretKey, region)) {
 
             String api12JsonPrefix = bucketPrefix + "-api-1-2-json-";
             String api12XMLPrefix = bucketPrefix + "-api-1-2-xml-";
@@ -41,18 +38,36 @@ public class S3Utils {
             for (int i = 0; i <= 10; i++) {
                 char lastCharacter = (i == 10 ? 'x' : Character.forDigit(i, 10));
 
-                createBucketIfMissing(s3, api12JsonPrefix + lastCharacter);
+                createBucketIfMissing(s3, api12JsonPrefix + lastCharacter, region);
 
-                createBucketIfMissing(s3, api12XMLPrefix + lastCharacter);
+                createBucketIfMissing(s3, api12XMLPrefix + lastCharacter, region);
 
-                createBucketIfMissing(s3, api20JsonPrefix + lastCharacter);
+                createBucketIfMissing(s3, api20JsonPrefix + lastCharacter, region);
 
-                createBucketIfMissing(s3, api20XMLPrefix + lastCharacter);
+                createBucketIfMissing(s3, api20XMLPrefix + lastCharacter, region);
             }
         }
     }
 
-    static void createBucketIfMissing(S3Client s3, String bucketName) {
+    static S3Client createS3Client(String accessKey, String secretKey) {
+        return createS3Client(accessKey, secretKey, configuredRegion());
+    }
+
+    static S3Client createS3Client(String accessKey, String secretKey, Region region) {
+        return S3Client.builder()
+                .region(region)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
+                .crossRegionAccessEnabled(true)
+                .build();
+    }
+
+    static Region configuredRegion() {
+        String region = System.getProperty("org.orcid.aws.region", Region.US_EAST_2.id());
+        return Region.of(region == null || region.isBlank() ? Region.US_EAST_2.id() : region);
+    }
+
+    static void createBucketIfMissing(S3Client s3, String bucketName, Region region) {
         try {
             s3.headBucket(HeadBucketRequest.builder().bucket(bucketName).build());
         } catch (S3Exception e) {
@@ -60,12 +75,13 @@ public class S3Utils {
             if (e.statusCode() != 404 && !"NoSuchBucket".equals(errorCode) && !"NotFound".equals(errorCode)) {
                 throw e;
             }
-            s3.createBucket(CreateBucketRequest.builder()
-                    .bucket(bucketName)
-                    .createBucketConfiguration(CreateBucketConfiguration.builder()
-                            .locationConstraint(BucketLocationConstraint.EU_WEST_1)
-                            .build())
-                    .build());
+            CreateBucketRequest.Builder request = CreateBucketRequest.builder().bucket(bucketName);
+            if (!Region.US_EAST_1.equals(region)) {
+                request.createBucketConfiguration(CreateBucketConfiguration.builder()
+                        .locationConstraint(BucketLocationConstraint.fromValue(region.id()))
+                        .build());
+            }
+            s3.createBucket(request.build());
         }
     }
 }

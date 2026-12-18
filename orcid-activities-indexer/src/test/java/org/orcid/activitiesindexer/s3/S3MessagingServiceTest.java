@@ -3,6 +3,7 @@ package org.orcid.activitiesindexer.s3;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -16,8 +17,10 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
@@ -82,9 +85,31 @@ public class S3MessagingServiceTest {
 
     @Test
     public void constructsAndClosesTheV2ClientWithConfiguredStaticCredentials() {
-        S3MessagingService service = new S3MessagingService("secret-key", "access-key", "activities-bucket");
+        S3MessagingService service = new S3MessagingService("secret-key", "access-key", "activities-bucket", Region.US_EAST_2.id());
 
         assertEquals("activities-bucket", service.getBucketName());
         service.close();
+    }
+
+    @Test
+    public void enablesCrossRegionAccessAndUsesConfiguredOrDefaultRegion() {
+        S3MessagingService configuredService = new S3MessagingService("secret-key", "access-key", "activities-bucket",
+                Region.EU_WEST_1.id());
+        S3Client configuredClient = (S3Client) ReflectionTestUtils.getField(configuredService, "s3");
+        try {
+            assertTrue(configuredClient.serviceClientConfiguration().crossRegionAccessEnabled());
+            assertEquals(Region.EU_WEST_1, configuredClient.serviceClientConfiguration().region());
+        } finally {
+            configuredService.close();
+        }
+
+        S3MessagingService defaultService = new S3MessagingService("secret-key", "access-key", "activities-bucket", null);
+        S3Client defaultClient = (S3Client) ReflectionTestUtils.getField(defaultService, "s3");
+        try {
+            assertTrue(defaultClient.serviceClientConfiguration().crossRegionAccessEnabled());
+            assertEquals(Region.US_EAST_2, defaultClient.serviceClientConfiguration().region());
+        } finally {
+            defaultService.close();
+        }
     }
 }

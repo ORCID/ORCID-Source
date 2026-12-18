@@ -20,8 +20,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
@@ -42,7 +44,7 @@ public class AutoLockSpamRecordsTest {
         setField(records, "SPAM_BUCKET", "scheduled-spam");
         setField(records, "ORCID_S3_SPAM_FILE", "spam.csv");
 
-        List<String> spamIds = records.getAllSpamIDs(true);
+        List<String> spamIds = invokeGetAllSpamIDs(records, true);
 
         assertEquals(Arrays.asList("0000-0000-0000-0001", "0000-0000-0000-0002"), spamIds);
         assertTrue(inputStream.closed);
@@ -65,7 +67,7 @@ public class AutoLockSpamRecordsTest {
         Files.write(csvFile.toPath(), csv().getBytes());
         setField(records, "ORCID_SPAM_FILE", csvFile.getAbsolutePath());
 
-        List<String> spamIds = records.getAllSpamIDs(false);
+        List<String> spamIds = invokeGetAllSpamIDs(records, false);
 
         assertEquals(Arrays.asList("0000-0000-0000-0001", "0000-0000-0000-0002"), spamIds);
     }
@@ -77,7 +79,7 @@ public class AutoLockSpamRecordsTest {
         AutoLockSpamRecords records = withS3Client(s3);
 
         try {
-            records.getAllSpamIDs(true);
+            invokeGetAllSpamIDs(records, true);
             fail("Expected the S3 error to propagate");
         } catch (S3Exception e) {
             assertEquals(403, e.statusCode());
@@ -90,6 +92,19 @@ public class AutoLockSpamRecordsTest {
     public void constructsAndClosesTheV2ClientWithoutRequestingCredentials() {
         try (S3Client s3 = new AutoLockSpamRecords().createS3Client()) {
             assertNotNull(s3);
+            assertTrue(s3.serviceClientConfiguration().crossRegionAccessEnabled());
+            assertEquals(Region.US_EAST_2, s3.serviceClientConfiguration().region());
+        }
+    }
+
+    @Test
+    public void usesTheConfiguredRegionForTheS3Client() throws Exception {
+        AutoLockSpamRecords records = new AutoLockSpamRecords();
+        setField(records, "awsRegion", Region.EU_WEST_1.id());
+
+        try (S3Client s3 = records.createS3Client()) {
+            assertEquals(Region.EU_WEST_1, s3.serviceClientConfiguration().region());
+            assertTrue(s3.serviceClientConfiguration().crossRegionAccessEnabled());
         }
     }
 
@@ -100,6 +115,11 @@ public class AutoLockSpamRecordsTest {
                 return s3;
             }
         };
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> invokeGetAllSpamIDs(AutoLockSpamRecords records, boolean fromS3) {
+        return (List<String>) ReflectionTestUtils.invokeMethod(records, "getAllSpamIDs", fromS3);
     }
 
     private String csv() {

@@ -18,8 +18,10 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
@@ -58,10 +60,34 @@ public class S3MessagingServiceTest {
 
     @Test
     public void constructsAndClosesTheV2ClientWithConfiguredRegion() {
-        S3MessagingService service = new S3MessagingService("v2-summaries", "v2-activities", "v3-summaries", "v3-activities", false);
+        S3MessagingService service = new S3MessagingService("v2-summaries", "v2-activities", "v3-summaries", "v3-activities",
+                Region.US_EAST_2.id());
 
         assertEquals("v2-activities", service.getV2ActivitiesBucketName());
         service.close();
+    }
+
+    @Test
+    public void enablesCrossRegionAccessAndUsesConfiguredOrDefaultRegion() {
+        S3MessagingService configuredService = new S3MessagingService("v2-summaries", "v2-activities", "v3-summaries",
+                "v3-activities", Region.EU_WEST_1.id());
+        S3Client configuredClient = (S3Client) ReflectionTestUtils.getField(configuredService, "s3");
+        try {
+            assertTrue(configuredClient.serviceClientConfiguration().crossRegionAccessEnabled());
+            assertEquals(Region.EU_WEST_1, configuredClient.serviceClientConfiguration().region());
+        } finally {
+            configuredService.close();
+        }
+
+        S3MessagingService defaultService = new S3MessagingService("v2-summaries", "v2-activities", "v3-summaries",
+                "v3-activities", (String) null);
+        S3Client defaultClient = (S3Client) ReflectionTestUtils.getField(defaultService, "s3");
+        try {
+            assertTrue(defaultClient.serviceClientConfiguration().crossRegionAccessEnabled());
+            assertEquals(Region.US_EAST_2, defaultClient.serviceClientConfiguration().region());
+        } finally {
+            defaultService.close();
+        }
     }
 
     @Test
