@@ -130,9 +130,9 @@ public class FundingsControllerTest {
 
     @Test
     public void testSearchDisambiguated() {
-        when(orgDisambiguatedManager.searchOrgsFromSolr(eq("search"), eq(0), eq(0), eq(true))).thenReturn(getListOfMixedOrgsDisambiguated());
+        when(orgDisambiguatedManager.searchOrgsFromSolr(eq("search"), eq(0), eq(0), eq(false))).thenReturn(getListOfMixedOrgsDisambiguated());
 
-        List<Map<String, String>> results = fundingController.searchDisambiguated("search", 0, true);
+        List<Map<String, String>> results = fundingController.searchDisambiguated("search", 0);
         assertEquals(4, results.size());
         assertEquals("first", results.get(0).get("value"));
         assertEquals("second", results.get(1).get("value"));

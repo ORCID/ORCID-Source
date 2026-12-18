@@ -1,3 +1,31 @@
+## v3.27.4 - 2026-12-17
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.3...v3.27.4)
+
+- [#7779](https://github.com/ORCID/ORCID-Source/pull/7779): Bump org.json:json from 20240303 to 20260719 in /orcid-core
+
+## v3.27.3 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.2...v3.27.3)
+
+- [#7809](https://github.com/ORCID/ORCID-Source/pull/7809): PD-14787 Include all organizations in funding search
+
+## v3.27.2 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.1...v3.27.2)
+
+- [#7807](https://github.com/ORCID/ORCID-Source/pull/7807): PD-15137 Resend password reset link to previous email address from Expired link panel
+
+## v3.27.1 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.0...v3.27.1)
+
+- [#7795](https://github.com/ORCID/ORCID-Source/pull/7795): PD-15091 Two recommendations from AI: use a cache that expires on notification…
+
+## v3.27.0 - 2026-12-16
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.16...v3.27.0)
+
 ## v3.26.16 - 2026-12-15
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.15...v3.26.16)
