@@ -1,3 +1,9 @@
+## v3.27.7 - 2026-12-21
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.6...v3.27.7)
+
+- [#7819](https://github.com/ORCID/ORCID-Source/pull/7819): PD-15237 add COOKIE_YES_CONSENT flag to choose the consent vendor
+
 ## v3.27.6 - 2026-12-21
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.5...v3.27.6)
