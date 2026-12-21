@@ -1,37 +1,33 @@
 package org.orcid.listener.s3;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
-import jakarta.xml.bind.JAXBException;
-
-import com.amazonaws.regions.Regions;
-import com.amazonaws.services.s3.AmazonS3ClientBuilder;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.AmazonServiceException;
-import com.amazonaws.SdkClientException;
-import com.amazonaws.auth.AWSCredentials;
-import com.amazonaws.auth.BasicAWSCredentials;
-import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.AmazonS3Client;
-import com.amazonaws.services.s3.model.ListObjectsV2Request;
-import com.amazonaws.services.s3.model.ListObjectsV2Result;
-import com.amazonaws.services.s3.model.ObjectMetadata;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @Component
 public class S3MessagingService {
 
-    Logger LOG = LoggerFactory.getLogger(S3MessagingService.class);
+    private static final Logger LOG = LoggerFactory.getLogger(S3MessagingService.class);
 
-    private final AmazonS3 s3;
+    private final S3Client s3;
 
     private final String v2SummariesBucketName;
     
@@ -49,27 +45,41 @@ public class S3MessagingService {
             @Value("${org.orcid.message-listener.index.activities.bucket_name}") String activitiesBucketName,
             @Value("${org.orcid.message-listener.index.summaries.v3.bucket_name}") String v3SummariesBucketName, 
             @Value("${org.orcid.message-listener.index.activities.v3.bucket_name}") String v3ActivitiesBucketName,
-            @Value("${org.orcid.message-listener.index.use_eu_west_1:false}") Boolean useEuWest1)
-            throws JAXBException {
+            @Value("${org.orcid.aws.region:us-east-2}") String awsRegion) {
+        this(summariesBucketName, activitiesBucketName, v3SummariesBucketName, v3ActivitiesBucketName,
+                createClient(awsRegion));
+    }
+
+    S3MessagingService(String summariesBucketName, String activitiesBucketName, String v3SummariesBucketName,
+            String v3ActivitiesBucketName, S3Client s3) {
+        this.s3 = s3;
+        this.v2SummariesBucketName = summariesBucketName;
+        this.v2ActivitiesBucketName = activitiesBucketName;
+        this.v3ActivitiesBucketName = v3ActivitiesBucketName;
+        this.v3SummariesBucketName = v3SummariesBucketName;
+    }
+
+    private static S3Client createClient(String awsRegion) {
         try {
-            Regions region = Regions.US_EAST_2;
-            if(useEuWest1) {
-                region = Regions.EU_WEST_1;
-            }
+            Region region = Region.of(awsRegion == null || awsRegion.isBlank() ? Region.US_EAST_2.id() : awsRegion);
 
-            LOG.warn("Using AWS region " + region.getName());
+            LOG.warn("Using AWS region {}", region.id());
 
-            this.s3 = AmazonS3ClientBuilder.standard()
-                    .withRegion(region)
+            return S3Client.builder()
+                    .region(region)
+                    .credentialsProvider(DefaultCredentialsProvider.create())
+                    .crossRegionAccessEnabled(true)
+                    .httpClientBuilder(UrlConnectionHttpClient.builder())
                     .build();
-            this.v2SummariesBucketName = summariesBucketName;
-            this.v2ActivitiesBucketName = activitiesBucketName;
-            this.v3ActivitiesBucketName = v3ActivitiesBucketName;
-            this.v3SummariesBucketName = v3SummariesBucketName;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             LOG.error("Unable to connect to the Amazon S3 service", e);
             throw e;
         }
+    }
+
+    @PreDestroy
+    public void close() {
+        s3.close();
     }
 
     public String getV2ActivitiesBucketName() {
@@ -99,36 +109,30 @@ public class S3MessagingService {
         return bucketName;
     }    
     
-    public ListObjectsV2Result listObjects(ListObjectsV2Request request) {
+    public ListObjectsV2Response listObjects(ListObjectsV2Request request) {
         return s3.listObjectsV2(request);
     }
     
-    public boolean sendV2Item(String elementName, byte[] elementContent, String contentType, Date lastModified, boolean isActivity) throws AmazonClientException, AmazonServiceException {
-        InputStream is = new ByteArrayInputStream(elementContent);
-        ObjectMetadata metadata = new ObjectMetadata();
-        metadata.setContentType(contentType);
-        metadata.setContentLength(elementContent.length);
-        metadata.setLastModified(lastModified);
-        if(isActivity) {
-            s3.putObject(this.v2ActivitiesBucketName, elementName, is, metadata);            
-        } else {
-            s3.putObject(this.v2SummariesBucketName, elementName, is, metadata);
-        }
+    public boolean sendV2Item(String elementName, byte[] elementContent, String contentType, Date lastModified, boolean isActivity) {
+        String bucketName = isActivity ? v2ActivitiesBucketName : v2SummariesBucketName;
+        putItem(bucketName, elementName, elementContent, contentType);
         return true;
     }
 
-    public boolean sendV3Item(String orcid, String elementName, byte[] elementContent, String contentType, Date lastModified, boolean isActivity) throws AmazonClientException, AmazonServiceException {
-        InputStream is = new ByteArrayInputStream(elementContent);
-        ObjectMetadata metadata = new ObjectMetadata();
-        metadata.setContentType(contentType);
-        metadata.setContentLength(elementContent.length);
-        metadata.setLastModified(lastModified);
-        if(isActivity) {
-            s3.putObject(this.getV3ActivitiesBucketName(orcid), elementName, is, metadata);            
-        } else {
-            s3.putObject(this.v3SummariesBucketName, elementName, is, metadata);
-        }
+    public boolean sendV3Item(String orcid, String elementName, byte[] elementContent, String contentType, Date lastModified, boolean isActivity) {
+        String bucketName = isActivity ? getV3ActivitiesBucketName(orcid) : v3SummariesBucketName;
+        putItem(bucketName, elementName, elementContent, contentType);
         return true;
+    }
+
+    private void putItem(String bucketName, String elementName, byte[] elementContent, String contentType) {
+        PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(elementName)
+                .contentType(contentType)
+                .contentLength((long) elementContent.length)
+                .build();
+        s3.putObject(request, RequestBody.fromBytes(elementContent));
     }
     
     public boolean safelyRemoveV2Activity(String elementName) {
@@ -149,11 +153,7 @@ public class S3MessagingService {
                 boolean elementExists = doesV2ActivityExists(elementName);
                 if(elementExists) {
                     // If the element still exists, wait 10 secs and try one more time
-                    try {
-                        TimeUnit.SECONDS.sleep(10);
-                    } catch(Exception x) {
-                        //Do nothing              
-                    }
+                    waitBeforeRetry();
                     boolean wasRemoved = safelyRemoveV2Activity(elementName, false);
                     if(!wasRemoved) {
                         LOG.error("Unable to remove element " + elementName);
@@ -180,11 +180,7 @@ public class S3MessagingService {
                 boolean elementExists = doesV3ActivityExists(orcid, elementName);
                 if(elementExists) {
                     // If the element still exists, wait 10 secs and try one more time
-                    try {
-                        TimeUnit.SECONDS.sleep(10);
-                    } catch(Exception x) {
-                        //Do nothing                    
-                    }
+                    waitBeforeRetry();
                     boolean wasRemoved = safelyRemoveV3Activity(orcid, elementName, false);
                     if(!wasRemoved) {
                         LOG.error("Unable to remove element " + elementName);
@@ -201,19 +197,44 @@ public class S3MessagingService {
         }         
     }
     
-    private void removeV2Activity(String elementName) throws AmazonClientException, AmazonServiceException {
-        s3.deleteObject(this.v2ActivitiesBucketName, elementName);        
+    private void removeV2Activity(String elementName) {
+        s3.deleteObject(DeleteObjectRequest.builder().bucket(v2ActivitiesBucketName).key(elementName).build());
     }
     
-    private void removeV3Activity(String orcid, String elementName) throws AmazonClientException, AmazonServiceException {
-        s3.deleteObject(this.getV3ActivitiesBucketName(orcid), elementName);        
+    private void removeV3Activity(String orcid, String elementName) {
+        s3.deleteObject(DeleteObjectRequest.builder().bucket(getV3ActivitiesBucketName(orcid)).key(elementName).build());
     }
     
-    private boolean doesV2ActivityExists(String elementName) throws AmazonServiceException, SdkClientException {
-        return s3.doesObjectExist(this.v2ActivitiesBucketName, elementName);
+    private boolean doesV2ActivityExists(String elementName) {
+        return doesObjectExist(v2ActivitiesBucketName, elementName);
     }
     
-    private boolean doesV3ActivityExists(String orcid, String elementName) throws AmazonServiceException, SdkClientException {
-        return s3.doesObjectExist(this.getV3ActivitiesBucketName(orcid), elementName);
-    }        
+    private boolean doesV3ActivityExists(String orcid, String elementName) {
+        return doesObjectExist(getV3ActivitiesBucketName(orcid), elementName);
+    }
+
+    private boolean doesObjectExist(String bucketName, String elementName) {
+        try {
+            s3.headObject(HeadObjectRequest.builder().bucket(bucketName).key(elementName).build());
+            return true;
+        } catch (S3Exception e) {
+            if (isNotFound(e)) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
+    private boolean isNotFound(S3Exception exception) {
+        String errorCode = exception.awsErrorDetails() == null ? null : exception.awsErrorDetails().errorCode();
+        return exception.statusCode() == 404 || "NoSuchKey".equals(errorCode) || "NotFound".equals(errorCode);
+    }
+
+    protected void waitBeforeRetry() {
+        try {
+            TimeUnit.SECONDS.sleep(10);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 }

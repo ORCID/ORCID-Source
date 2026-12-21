@@ -52,7 +52,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.amazonaws.services.s3.model.S3ObjectSummary;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
  * Core logic for listeners
@@ -96,7 +96,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         Record record = fetchPublicRecord(orcid);        
         ActivitiesSummary as = getActivitiesSummaryFromRecord(record);
         if(as != null) {
-            Map<ActivityType, Map<String, S3ObjectSummary>> existingActivities = s3Manager.searchActivities(orcid);
+            Map<ActivityType, Map<String, S3Object>> existingActivities = s3Manager.searchActivities(orcid);
             for(ActivityType type : types) {
                 switch(type) {
                 case EDUCATIONS:
@@ -129,7 +129,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         Record record = fetchPublicRecord(orcid);        
         ActivitiesSummary as = getActivitiesSummaryFromRecord(record);
         if (as != null) {
-            Map<ActivityType, Map<String, S3ObjectSummary>> existingActivities = s3Manager.searchActivities(orcid);
+            Map<ActivityType, Map<String, S3Object>> existingActivities = s3Manager.searchActivities(orcid);
             processEducations(orcid, as.getEducations(), existingActivities.get(ActivityType.EDUCATIONS));
             processEmployments(orcid, as.getEmployments(), existingActivities.get(ActivityType.EMPLOYMENTS));
             processFundings(orcid, as.getFundings(), existingActivities.get(ActivityType.FUNDINGS));
@@ -138,7 +138,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         } 
     }
 
-    private void processEducations(String orcid, Educations educations, Map<String, S3ObjectSummary> existingElements) {
+    private void processEducations(String orcid, Educations educations, Map<String, S3Object> existingElements) {
         LOG.info("Processing Educations for record " + orcid);
         if (educations != null && !educations.getSummaries().isEmpty()) {
             processActivities(orcid, educations.getSummaries(), existingElements, ActivityType.EDUCATIONS);
@@ -148,7 +148,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         }                
     }
     
-    private void processEmployments(String orcid, Employments employments, Map<String, S3ObjectSummary> existingElements) {
+    private void processEmployments(String orcid, Employments employments, Map<String, S3Object> existingElements) {
         LOG.info("Processing Employments for record " + orcid);
         if (employments != null && !employments.getSummaries().isEmpty()) {
             processActivities(orcid, employments.getSummaries(), existingElements, ActivityType.EMPLOYMENTS);
@@ -158,7 +158,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         }
     }
     
-    private void processFundings(String orcid, Fundings fundingsElement, Map<String, S3ObjectSummary> existingElements) {
+    private void processFundings(String orcid, Fundings fundingsElement, Map<String, S3Object> existingElements) {
         LOG.info("Processing Fundings for record " + orcid);
         if (fundingsElement != null && !fundingsElement.getFundingGroup().isEmpty()) {
             List<FundingSummary> fundings = new ArrayList<FundingSummary>();
@@ -172,7 +172,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         }
     }
     
-    private void processPeerReviews(String orcid, PeerReviews peerReviewsElement, Map<String, S3ObjectSummary> existingElements) {
+    private void processPeerReviews(String orcid, PeerReviews peerReviewsElement, Map<String, S3Object> existingElements) {
         LOG.info("Processing PeerReviews for record " + orcid);
         if (peerReviewsElement != null && !peerReviewsElement.getPeerReviewGroup().isEmpty()) {
             List<PeerReviewSummary> peerReviews = new ArrayList<PeerReviewSummary>();
@@ -186,7 +186,7 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         }
     }
     
-    private void processWorks(String orcid, Works worksElement, Map<String, S3ObjectSummary> existingElements) {
+    private void processWorks(String orcid, Works worksElement, Map<String, S3Object> existingElements) {
         LOG.info("Processing Works for record " + orcid);
         if (worksElement != null && !worksElement.getWorkGroup().isEmpty()) {
             List<WorkSummary> works = new ArrayList<WorkSummary>();
@@ -200,16 +200,15 @@ public class S3MessageProcessor implements Consumer<LastModifiedMessage> {
         }
     }  
     
-    private void processActivities(String orcid, List<? extends Activity> activities, Map<String, S3ObjectSummary> existingElements, ActivityType type) {
+    private void processActivities(String orcid, List<? extends Activity> activities, Map<String, S3Object> existingElements, ActivityType type) {
         try {
             for (Activity x : activities) {
                 String putCodeString = String.valueOf(x.getPutCode());
                 Activity activity = null;
                 if (existingElements.containsKey(putCodeString)) {
-                    S3ObjectSummary existingObject = existingElements.get(putCodeString);
+                    S3Object existingObject = existingElements.get(putCodeString);
                     Date elementLastModified = DateUtils.convertToDate(x.getLastModifiedDate().getValue());
-                    Date s3LastModified = existingObject.getLastModified();
-                    if (elementLastModified.after(s3LastModified)) {
+                    if (elementLastModified.toInstant().isAfter(existingObject.lastModified())) {
                         activity = fetchActivity(orcid, x.getPutCode(), type);
                     }
                     // Remove it from the existingElements list since it was

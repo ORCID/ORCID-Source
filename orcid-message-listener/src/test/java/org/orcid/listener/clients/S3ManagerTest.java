@@ -1,6 +1,7 @@
 package org.orcid.listener.clients;
 
 import static org.junit.Assert.fail;
+import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -16,6 +17,7 @@ import jakarta.xml.bind.JAXBException;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockitoAnnotations;
 import org.orcid.utils.DateUtils;
 import org.orcid.jaxb.model.common_v2.LastModifiedDate;
@@ -30,10 +32,10 @@ import org.orcid.listener.s3.S3MessagingService;
 import org.orcid.utils.jersey.marshaller.ORCIDMarshaller;
 import org.springframework.util.SerializationUtils;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.services.s3.model.ListObjectsV2Result;
-import com.amazonaws.services.s3.model.S3ObjectSummary;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 public class S3ManagerTest {
 
@@ -56,7 +58,7 @@ public class S3ManagerTest {
     }
 
     @Test
-    public void updateS3_V2RecordTest() throws JAXBException, AmazonClientException, IOException {
+    public void updateS3_V2RecordTest() throws JAXBException, IOException {
         String orcid = "0000-0000-0000-000X";
         Record record = new Record();
         record.setOrcidIdentifier(new OrcidIdentifier(orcid));
@@ -73,7 +75,7 @@ public class S3ManagerTest {
     }
 
     @Test
-    public void updateS3_V3RecordTest() throws JAXBException, AmazonClientException, IOException {
+    public void updateS3_V3RecordTest() throws JAXBException, IOException {
         String orcid = "0000-0000-0000-000X";
         org.orcid.jaxb.model.v3.release.record.Record record = new org.orcid.jaxb.model.v3.release.record.Record();
         record.setOrcidIdentifier(new org.orcid.jaxb.model.v3.release.common.OrcidIdentifier(orcid));
@@ -147,13 +149,9 @@ public class S3ManagerTest {
     
     @Test
     public void clearV2ActivitiesByTypeTest() throws JAXBException {
-        S3ObjectSummary o1 = new S3ObjectSummary();
-        o1.setKey("0000-0000-0000-0000/work/1.xml");
-        S3ObjectSummary o2 = new S3ObjectSummary();
-        o2.setKey("0000-0000-0000-0000/work/2.xml");
-        ListObjectsV2Result r = new ListObjectsV2Result();
-        r.getObjectSummaries().add(o1);
-        r.getObjectSummaries().add(o2);
+        S3Object o1 = S3Object.builder().key("0000-0000-0000-0000/work/1.xml").build();
+        S3Object o2 = S3Object.builder().key("0000-0000-0000-0000/work/2.xml").build();
+        ListObjectsV2Response r = ListObjectsV2Response.builder().contents(o1, o2).build();
         when(s3MessagingService.listObjects(any())).thenReturn(r);
         
         s3.clearV2ActivitiesByType("0000-0000-0000-0000", ActivityType.DISTINCTIONS);
@@ -164,18 +162,33 @@ public class S3ManagerTest {
     
     @Test
     public void clearV3ActivitiesByTypeTest() throws JAXBException {
-        S3ObjectSummary o1 = new S3ObjectSummary();
-        o1.setKey("0000-0000-0000-0000/work/1.xml");
-        S3ObjectSummary o2 = new S3ObjectSummary();
-        o2.setKey("0000-0000-0000-0000/work/2.xml");
-        ListObjectsV2Result r = new ListObjectsV2Result();
-        r.getObjectSummaries().add(o1);
-        r.getObjectSummaries().add(o2);
+        S3Object o1 = S3Object.builder().key("0000-0000-0000-0000/work/1.xml").build();
+        S3Object o2 = S3Object.builder().key("0000-0000-0000-0000/work/2.xml").build();
+        ListObjectsV2Response r = ListObjectsV2Response.builder().contents(o1, o2).build();
         when(s3MessagingService.listObjects(any())).thenReturn(r);
         
         s3.clearV3ActivitiesByType("0000-0000-0000-0000", ActivityType.DISTINCTIONS);
         
         verify(s3MessagingService, times(1)).safelyRemoveV3Activity(eq("0000-0000-0000-0000"), eq("0000-0000-0000-0000/work/1.xml"));
         verify(s3MessagingService, times(1)).safelyRemoveV3Activity(eq("0000-0000-0000-0000"), eq("0000-0000-0000-0000/work/2.xml"));
+    }
+
+    @Test
+    public void clearActivitiesByTypeUsesContinuationTokenForNextPage() {
+        S3Object first = S3Object.builder().key("0000-0000-0000-0000/work/1.xml").build();
+        S3Object second = S3Object.builder().key("0000-0000-0000-0000/work/2.xml").build();
+        ListObjectsV2Response firstPage = ListObjectsV2Response.builder().contents(first).isTruncated(true)
+                .nextContinuationToken("next-page").build();
+        ListObjectsV2Response secondPage = ListObjectsV2Response.builder().contents(second).build();
+        when(s3MessagingService.getV2ActivitiesBucketName()).thenReturn("activities");
+        when(s3MessagingService.listObjects(any())).thenReturn(firstPage, secondPage);
+
+        s3.clearV2ActivitiesByType("0000-0000-0000-0000", ActivityType.WORKS);
+
+        ArgumentCaptor<ListObjectsV2Request> requests = ArgumentCaptor.forClass(ListObjectsV2Request.class);
+        verify(s3MessagingService, times(2)).listObjects(requests.capture());
+        assertEquals("activities", requests.getAllValues().get(0).bucket());
+        assertEquals("000/0000-0000-0000-0000/works", requests.getAllValues().get(0).prefix());
+        assertEquals("next-page", requests.getAllValues().get(1).continuationToken());
     }
 }

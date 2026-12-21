@@ -52,9 +52,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.AmazonServiceException;
-import com.amazonaws.services.s3.model.S3ObjectSummary;
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
  * Core logic for listeners
@@ -123,7 +122,7 @@ public class S3MessageProcessorAPIV3 {
         }
         
         ActivitiesSummary as = record.getActivitiesSummary();
-        Map<ActivityType, Map<String, S3ObjectSummary>> existingActivities = s3Manager.searchActivities(orcid, APIVersion.V3);
+        Map<ActivityType, Map<String, S3Object>> existingActivities = s3Manager.searchActivities(orcid, APIVersion.V3);
         if (retryList.contains(ActivityType.DISTINCTIONS)) {
             if(!processDistinctions(orcid, as.getDistinctions(), existingActivities.get(ActivityType.DISTINCTIONS))) {
                 api30RecordStatusManager.setActivityFail(orcid, ActivityType.DISTINCTIONS);
@@ -207,7 +206,7 @@ public class S3MessageProcessorAPIV3 {
                 }
             }
             return true;
-        } catch (AmazonClientException e) {
+        } catch (SdkException e) {
             LOG.error("Unable to fetch record " + orcid + " for 2.0 API: " + e.getMessage(), e);
         } catch (Exception e) {
             // Something else went wrong fetching record from ORCID
@@ -233,7 +232,7 @@ public class S3MessageProcessorAPIV3 {
         if (record != null && record.getHistory() != null && record.getHistory().getClaimed() != null && record.getHistory().getClaimed() == true) {
             if (record.getActivitiesSummary() != null) {
                 ActivitiesSummary as = record.getActivitiesSummary();
-                Map<ActivityType, Map<String, S3ObjectSummary>> existingActivities = s3Manager.searchActivities(orcid, APIVersion.V3);
+                Map<ActivityType, Map<String, S3Object>> existingActivities = s3Manager.searchActivities(orcid, APIVersion.V3);
                 if (!processDistinctions(orcid, as.getDistinctions(), existingActivities.get(ActivityType.DISTINCTIONS))) {
                     failedElements.add(ActivityType.DISTINCTIONS);
                 }
@@ -273,7 +272,7 @@ public class S3MessageProcessorAPIV3 {
         }
     }
 
-    private boolean processDistinctions(String orcid, Distinctions distinctions, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processDistinctions(String orcid, Distinctions distinctions, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Distinctions for record " + orcid);
             if (distinctions != null && !distinctions.retrieveGroups().isEmpty()) {
@@ -294,7 +293,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processEducations(String orcid, Educations educations, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processEducations(String orcid, Educations educations, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Educations for record " + orcid);
             if (educations != null && !educations.retrieveGroups().isEmpty()) {
@@ -315,7 +314,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processEmployments(String orcid, Employments employments, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processEmployments(String orcid, Employments employments, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Employments for record " + orcid);
             if (employments != null && !employments.retrieveGroups().isEmpty()) {
@@ -336,7 +335,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processInvitedPositions(String orcid, InvitedPositions invitedPositions, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processInvitedPositions(String orcid, InvitedPositions invitedPositions, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Invited Positions for record " + orcid);
             if (invitedPositions != null && !invitedPositions.retrieveGroups().isEmpty()) {
@@ -357,7 +356,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processMemberships(String orcid, Memberships memberships, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processMemberships(String orcid, Memberships memberships, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Memberships for record " + orcid);
             if (memberships != null && !memberships.retrieveGroups().isEmpty()) {
@@ -378,7 +377,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processQualifications(String orcid, Qualifications qualifications, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processQualifications(String orcid, Qualifications qualifications, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Qualifications for record " + orcid);
             if (qualifications != null && !qualifications.retrieveGroups().isEmpty()) {
@@ -399,7 +398,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processServices(String orcid, Services services, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processServices(String orcid, Services services, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Services for record " + orcid);
             if (services != null && !services.retrieveGroups().isEmpty()) {
@@ -420,7 +419,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processFundings(String orcid, Fundings fundingsElement, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processFundings(String orcid, Fundings fundingsElement, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Fundings for record " + orcid);
             if (fundingsElement != null && !fundingsElement.getFundingGroup().isEmpty()) {
@@ -441,7 +440,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processPeerReviews(String orcid, PeerReviews peerReviewsElement, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processPeerReviews(String orcid, PeerReviews peerReviewsElement, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing PeerReviews for record " + orcid);
             if (peerReviewsElement != null && !peerReviewsElement.getPeerReviewGroup().isEmpty()) {
@@ -464,7 +463,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processResearchResources(String orcid, ResearchResources researchResourcesElement, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processResearchResources(String orcid, ResearchResources researchResourcesElement, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Research Resources for record " + orcid);
             if (researchResourcesElement != null && !researchResourcesElement.getResearchResourceGroup().isEmpty()) {
@@ -485,7 +484,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processWorks(String orcid, Works worksElement, Map<String, S3ObjectSummary> existingElements) {
+    private boolean processWorks(String orcid, Works worksElement, Map<String, S3Object> existingElements) {
         try {
             LOG.info("Processing Works for record " + orcid);
             if (worksElement != null && !worksElement.getWorkGroup().isEmpty()) {
@@ -506,7 +505,7 @@ public class S3MessageProcessorAPIV3 {
         return true;
     }
 
-    private boolean processActivities(String orcid, List<? extends Activity> activities, Map<String, S3ObjectSummary> existingElements, ActivityType type) {
+    private boolean processActivities(String orcid, List<? extends Activity> activities, Map<String, S3Object> existingElements, ActivityType type) {
         try {
             for (Activity x : activities) {
                 processActivity(orcid, x, existingElements, type);
@@ -530,16 +529,15 @@ public class S3MessageProcessorAPIV3 {
         return false;
     }
 
-    private void processActivity(String orcid, Activity activityFromSummary, Map<String, S3ObjectSummary> existingElements, ActivityType type)
-            throws AmazonClientException, AmazonServiceException, JAXBException, IOException, InterruptedException {
+    private void processActivity(String orcid, Activity activityFromSummary, Map<String, S3Object> existingElements, ActivityType type)
+            throws JAXBException, IOException, InterruptedException {
         Long summaryPutCode = activityFromSummary.getPutCode();
         String summaryPutCodeString = String.valueOf(summaryPutCode);
         Date summaryLastModified = DateUtils.convertToDate(activityFromSummary.getLastModifiedDate().getValue());
         byte [] activity = null;
         if (existingElements.containsKey(summaryPutCodeString)) {
-            S3ObjectSummary existingObject = existingElements.get(summaryPutCodeString);            
-            Date s3LastModified = existingObject.getLastModified();
-            if (summaryLastModified.after(s3LastModified)) {
+            S3Object existingObject = existingElements.get(summaryPutCodeString);
+            if (summaryLastModified.toInstant().isAfter(existingObject.lastModified())) {
                 activity = fetchActivity(orcid, summaryPutCode, type);
             }
             // Remove it from the existingElements list since it was
@@ -600,7 +598,7 @@ public class S3MessageProcessorAPIV3 {
      *             be cleared in S3 or, when the record ca't be fetched from the
      *             ORCID API
      */
-    private Record fetchPublicRecordAndClearIfNeeded(String orcid) throws AmazonClientException, AmazonServiceException, Exception {
+    private Record fetchPublicRecordAndClearIfNeeded(String orcid) throws Exception {
         try {
             return orcid30ApiClient.fetchPublicRecord(orcid);
         } catch (LockedRecordException | DeprecatedRecordException e) {

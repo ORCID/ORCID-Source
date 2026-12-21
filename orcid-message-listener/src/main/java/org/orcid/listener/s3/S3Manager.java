@@ -33,12 +33,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.amazonaws.AmazonClientException;
-import com.amazonaws.AmazonServiceException;
-import com.amazonaws.services.s3.model.ListObjectsV2Request;
-import com.amazonaws.services.s3.model.ListObjectsV2Result;
-import com.amazonaws.services.s3.model.S3ObjectSummary;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 @Component
 public class S3Manager {
@@ -62,7 +60,7 @@ public class S3Manager {
         this.marshaller = m;
     }
     
-    public void uploadV2RecordSummary(String orcid, org.orcid.jaxb.model.record_v2.Record record) throws JAXBException, JsonProcessingException, AmazonClientException, AmazonServiceException {
+    public void uploadV2RecordSummary(String orcid, org.orcid.jaxb.model.record_v2.Record record) throws JAXBException, JsonProcessingException {
         Date lastModified = DateUtils.convertToDate(record.getHistory().getLastModifiedDate().getValue());
         // Upload XML
         String xmlElementName = getElementName(orcid);
@@ -70,7 +68,7 @@ public class S3Manager {
         s3MessagingService.sendV2Item(xmlElementName, xmlElement, MediaType.APPLICATION_XML, lastModified, false);
     }
 
-    public void uploadV3RecordSummary(String orcid, org.orcid.jaxb.model.v3.release.record.Record record) throws JAXBException, JsonProcessingException,AmazonClientException, AmazonServiceException {
+    public void uploadV3RecordSummary(String orcid, org.orcid.jaxb.model.v3.release.record.Record record) throws JAXBException, JsonProcessingException {
         Date lastModified = DateUtils.convertToDate(record.getHistory().getLastModifiedDate().getValue());
         // Upload XML
         String xmlElementName = getElementName(orcid);
@@ -78,19 +76,19 @@ public class S3Manager {
         s3MessagingService.sendV3Item(orcid, xmlElementName, xmlElement, MediaType.APPLICATION_XML, lastModified, false);
     }
 
-    public void uploadV2Activity(String orcid, String putCode, ActivityType activityType, Date lastModified, byte [] activity) throws JAXBException, JsonProcessingException,AmazonClientException, AmazonServiceException {
+    public void uploadV2Activity(String orcid, String putCode, ActivityType activityType, Date lastModified, byte [] activity) throws JAXBException, JsonProcessingException {
         // Upload XML
         String xmlElementName = getElementName(orcid, putCode, activityType);
         s3MessagingService.sendV2Item(xmlElementName, activity, MediaType.APPLICATION_XML, lastModified, true);
     }
 
-    public void uploadV3Activity(String orcid, String putCode, ActivityType activityType, Date lastModified, byte [] activity) throws JAXBException, JsonProcessingException, AmazonClientException, AmazonServiceException {
+    public void uploadV3Activity(String orcid, String putCode, ActivityType activityType, Date lastModified, byte [] activity) throws JAXBException, JsonProcessingException {
         // Upload XML
         String xmlElementName = getElementName(orcid, putCode, activityType);
         s3MessagingService.sendV3Item(orcid, xmlElementName, activity, MediaType.APPLICATION_XML, lastModified, true);
     }
 
-    public void uploadV2OrcidError(String orcid, org.orcid.jaxb.model.error_v2.OrcidError error) throws JAXBException, JsonProcessingException, AmazonClientException, AmazonServiceException {
+    public void uploadV2OrcidError(String orcid, org.orcid.jaxb.model.error_v2.OrcidError error) throws JAXBException, JsonProcessingException {
         Date lastModified = new Date();
 
         // Upload XML
@@ -99,7 +97,7 @@ public class S3Manager {
         s3MessagingService.sendV2Item(xmlElementName, xmlElement, MediaType.APPLICATION_XML, lastModified, false);
     }
 
-    public void uploadV3OrcidError(String orcid, org.orcid.jaxb.model.v3.release.error.OrcidError error) throws JAXBException, JsonProcessingException, AmazonClientException, AmazonServiceException {
+    public void uploadV3OrcidError(String orcid, org.orcid.jaxb.model.v3.release.error.OrcidError error) throws JAXBException, JsonProcessingException {
         Date lastModified = new Date();
 
         // Upload XML
@@ -108,20 +106,20 @@ public class S3Manager {
         s3MessagingService.sendV3Item(orcid, xmlElementName, xmlElement, MediaType.APPLICATION_XML, lastModified, false);
     }
 
-    public Map<ActivityType, Map<String, S3ObjectSummary>> searchActivities(String orcid, APIVersion version) {
-        Map<ActivityType, Map<String, S3ObjectSummary>> activitiesOnS3 = new HashMap<ActivityType, Map<String, S3ObjectSummary>>();
+    public Map<ActivityType, Map<String, S3Object>> searchActivities(String orcid, APIVersion version) {
+        Map<ActivityType, Map<String, S3Object>> activitiesOnS3 = new HashMap<ActivityType, Map<String, S3Object>>();
 
-        Map<String, S3ObjectSummary> distinctions = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> educations = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> employments = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> fundings = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> invitedPositions = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> memberships = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> peerReviews = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> qualifications = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> researchResources = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> services = new HashMap<String, S3ObjectSummary>();
-        Map<String, S3ObjectSummary> works = new HashMap<String, S3ObjectSummary>();
+        Map<String, S3Object> distinctions = new HashMap<String, S3Object>();
+        Map<String, S3Object> educations = new HashMap<String, S3Object>();
+        Map<String, S3Object> employments = new HashMap<String, S3Object>();
+        Map<String, S3Object> fundings = new HashMap<String, S3Object>();
+        Map<String, S3Object> invitedPositions = new HashMap<String, S3Object>();
+        Map<String, S3Object> memberships = new HashMap<String, S3Object>();
+        Map<String, S3Object> peerReviews = new HashMap<String, S3Object>();
+        Map<String, S3Object> qualifications = new HashMap<String, S3Object>();
+        Map<String, S3Object> researchResources = new HashMap<String, S3Object>();
+        Map<String, S3Object> services = new HashMap<String, S3Object>();
+        Map<String, S3Object> works = new HashMap<String, S3Object>();
 
         activitiesOnS3.put(ActivityType.DISTINCTIONS, distinctions);
         activitiesOnS3.put(ActivityType.EDUCATIONS, educations);
@@ -137,42 +135,42 @@ public class S3Manager {
 
         String prefix = buildPrefix(orcid);
         String bucketName = (APIVersion.V2.equals(version) ? s3MessagingService.getV2ActivitiesBucketName() : s3MessagingService.getV3ActivitiesBucketName(orcid));
-        final ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(bucketName).withPrefix(prefix).withMaxKeys(maxElements);
-        ListObjectsV2Result objects;
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(bucketName).prefix(prefix).maxKeys(maxElements).build();
+        ListObjectsV2Response objects;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String activityPath = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String activityPath = object.key();
                 String putCode = getActivityPutCode(activityPath);
                 // To improve performance, sort these if/else based on
                 // https://orcid.org/statistics, were the type with more
                 // elements should go on top
                 if (activityPath.contains(ActivityType.WORKS.getPathDiscriminator())) {
-                    works.put(putCode, objectSummary);
+                    works.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.DISTINCTIONS.getPathDiscriminator())) {
-                    distinctions.put(putCode, objectSummary);
+                    distinctions.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.EDUCATIONS.getPathDiscriminator())) {
-                    educations.put(putCode, objectSummary);
+                    educations.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.EMPLOYMENTS.getPathDiscriminator())) {
-                    employments.put(putCode, objectSummary);
+                    employments.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.FUNDINGS.getPathDiscriminator())) {
-                    fundings.put(putCode, objectSummary);
+                    fundings.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.INVITED_POSITIONS.getPathDiscriminator())) {
-                    invitedPositions.put(putCode, objectSummary);
+                    invitedPositions.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.MEMBERSHIP.getPathDiscriminator())) {
-                    memberships.put(putCode, objectSummary);
+                    memberships.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.PEER_REVIEWS.getPathDiscriminator())) {
-                    peerReviews.put(putCode, objectSummary);
+                    peerReviews.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.QUALIFICATIONS.getPathDiscriminator())) {
-                    qualifications.put(putCode, objectSummary);
+                    qualifications.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.RESEARCH_RESOURCES.getPathDiscriminator())) {
-                    researchResources.put(putCode, objectSummary);
+                    researchResources.put(putCode, object);
                 } else if (activityPath.contains(ActivityType.SERVICES.getPathDiscriminator())) {
-                    services.put(putCode, objectSummary);
+                    services.put(putCode, object);
                 }
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
 
         return activitiesOnS3;
     }
@@ -182,50 +180,50 @@ public class S3Manager {
      * V2
      * 
      * */
-    public boolean removeV2Activity(String orcid, String putCode, ActivityType type) throws AmazonClientException, AmazonServiceException {
+    public boolean removeV2Activity(String orcid, String putCode, ActivityType type) {
         // Delete the XML activity file
         return s3MessagingService.safelyRemoveV2Activity(getElementName(orcid, putCode, type));
     }
 
-    public boolean clearV2Activities(String orcid) throws AmazonClientException, AmazonServiceException {
+    public boolean clearV2Activities(String orcid) {
         String prefix = orcid.substring(16) + "/" + orcid;
-        final ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getV2ActivitiesBucketName()).withPrefix(prefix)
-                .withMaxKeys(maxElements);
-        ListObjectsV2Result objects;
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getV2ActivitiesBucketName()).prefix(prefix)
+                .maxKeys(maxElements).build();
+        ListObjectsV2Response objects;
         boolean anyFailed = false;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String elementName = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String elementName = object.key();
                 boolean removed = s3MessagingService.safelyRemoveV2Activity(elementName);
                 if(!removed) {
                     anyFailed = true;
                 }
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
         // If nothing failed, then all activities were properly removed
         return !anyFailed;
     }
 
-    public boolean clearV2ActivitiesByType(String orcid, ActivityType type) throws AmazonClientException, AmazonServiceException {
+    public boolean clearV2ActivitiesByType(String orcid, ActivityType type) {
         String prefix = buildPrefix(orcid, type);
         
-        ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getV2ActivitiesBucketName()).withPrefix(prefix).withMaxKeys(maxElements);
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getV2ActivitiesBucketName()).prefix(prefix).maxKeys(maxElements).build();
 
-        ListObjectsV2Result objects;
+        ListObjectsV2Response objects;
         boolean anyFailed = false;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String elementName = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String elementName = object.key();
                 boolean removed = s3MessagingService.safelyRemoveV2Activity(elementName);
                 if(!removed) {
                     anyFailed = true;
                 }
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
         // If nothing failed, then all activities were properly removed
         return !anyFailed;
     }
@@ -235,50 +233,50 @@ public class S3Manager {
      * V3
      * 
      * */
-    public boolean removeV3Activity(String orcid, String putCode, ActivityType type) throws AmazonClientException, AmazonServiceException {
+    public boolean removeV3Activity(String orcid, String putCode, ActivityType type) {
         // Delete the XML activity file
         return s3MessagingService.safelyRemoveV3Activity(orcid, getElementName(orcid, putCode, type));
     }
 
-    public boolean clearV3Activities(String orcid) throws AmazonClientException, AmazonServiceException {
+    public boolean clearV3Activities(String orcid) {
         String prefix = orcid.substring(16) + "/" + orcid;
-        final ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getV3ActivitiesBucketName(orcid)).withPrefix(prefix)
-                .withMaxKeys(maxElements);
-        ListObjectsV2Result objects;
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getV3ActivitiesBucketName(orcid)).prefix(prefix)
+                .maxKeys(maxElements).build();
+        ListObjectsV2Response objects;
         boolean anyFailed = false;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String elementName = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String elementName = object.key();
                 boolean removed = s3MessagingService.safelyRemoveV3Activity(orcid, elementName);
                 if(!removed) {
                     anyFailed = true;
                 }
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
         // If nothing failed, then all activities were properly removed
         return !anyFailed;
     }
     
-    public boolean clearV3ActivitiesByType(String orcid, ActivityType type) throws AmazonClientException, AmazonServiceException {
+    public boolean clearV3ActivitiesByType(String orcid, ActivityType type) {
         String prefix = buildPrefix(orcid, type);
         
-        ListObjectsV2Request req = new ListObjectsV2Request().withBucketName(s3MessagingService.getV3ActivitiesBucketName(orcid)).withPrefix(prefix).withMaxKeys(maxElements);
+        ListObjectsV2Request req = ListObjectsV2Request.builder().bucket(s3MessagingService.getV3ActivitiesBucketName(orcid)).prefix(prefix).maxKeys(maxElements).build();
 
-        ListObjectsV2Result objects;
+        ListObjectsV2Response objects;
         boolean anyFailed = false;
         do {
             objects = s3MessagingService.listObjects(req);
-            for (S3ObjectSummary objectSummary : objects.getObjectSummaries()) {
-                String elementName = objectSummary.getKey();
+            for (S3Object object : objects.contents()) {
+                String elementName = object.key();
                 boolean removed = s3MessagingService.safelyRemoveV3Activity(orcid, elementName);
                 if(!removed) {
                     anyFailed = true;
                 }
             }
-            req.setContinuationToken(objects.getNextContinuationToken());
-        } while (objects.isTruncated());
+            req = req.toBuilder().continuationToken(objects.nextContinuationToken()).build();
+        } while (Boolean.TRUE.equals(objects.isTruncated()));
         // If nothing failed, then all activities were properly removed
         return !anyFailed;
     }        
