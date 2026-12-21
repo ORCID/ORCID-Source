@@ -18,6 +18,7 @@ import org.orcid.core.exception.LockedException;
 import org.orcid.core.exception.OrcidDeprecatedException;
 import org.orcid.core.exception.OrcidNotClaimedException;
 import org.orcid.core.manager.impl.OrcidUrlManager;
+import org.orcid.core.manager.PasswordResetLinkManager;
 import org.orcid.core.manager.v3.MembersManager;
 import org.orcid.core.manager.v3.OrcidSecurityManager;
 import org.orcid.core.manager.v3.ProfileEntityManager;
@@ -77,6 +78,9 @@ public class InternalApiServiceDelegatorImpl implements InternalApiServiceDelega
 
     @Resource
     private ExpiringLinkService expiringLinkService;
+
+    @Resource
+    private PasswordResetLinkManager passwordResetLinkManager;
 
     @Resource
     private RedisClient redisClient;
@@ -243,7 +247,11 @@ public class InternalApiServiceDelegatorImpl implements InternalApiServiceDelega
 
         String token;
         try {
-            token = expiringLinkService.generateExpiringToken(orcid, resetLinkExpirationInMinutes, ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET);
+            Map<String, Object> claims = java.util.Collections.<String, Object>singletonMap(ExpiringLinkService.PASSWORD_RESET_VERSION_CLAIM,
+                    ExpiringLinkService.PASSWORD_RESET_TOKEN_VERSION);
+            token = passwordResetLinkManager.issueLatestToken(orcid,
+                    () -> expiringLinkService.generateExpiringToken(orcid, resetLinkExpirationInMinutes,
+                            ExpiringLinkService.ExpiringLinkType.PASSWORD_RESET, claims));
         } catch (JOSEException e) {
             LOGGER.error("Failed to generate an account recovery password reset token", e);
             return Response.serverError().build();

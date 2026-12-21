@@ -1,6 +1,5 @@
 package org.orcid.scheduler.autospam.cli;
 
-import java.io.ByteArrayInputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -12,7 +11,6 @@ import java.util.Map;
 
 import jakarta.annotation.Resource;
 
-import com.amazonaws.services.s3.AmazonS3ClientBuilder;
 import org.apache.commons.lang.StringUtils;
 import org.orcid.core.admin.LockReason;
 import org.orcid.core.manager.ProfileEntityCacheManager;
@@ -43,14 +41,13 @@ import org.togglz.core.manager.FeatureManagerBuilder;
 
 import com.fasterxml.jackson.dataformat.csv.CsvMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema;
-import com.amazonaws.auth.AWSStaticCredentialsProvider;
-import com.amazonaws.auth.BasicAWSCredentials;
-import com.amazonaws.regions.Regions;
-import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.AmazonS3Client;
-import com.amazonaws.services.s3.model.GetObjectRequest;
-import com.amazonaws.services.s3.model.S3Object;
-import com.amazonaws.util.IOUtils;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 
 @Service
 public class AutoLockSpamRecords {
@@ -74,6 +71,9 @@ public class AutoLockSpamRecords {
 
     @Value("${org.orcid.scheduler.aws.file:orcidspam.csv}")
     private String ORCID_S3_SPAM_FILE;
+
+    @Value("${org.orcid.aws.region:us-east-2}")
+    private String awsRegion = Region.US_EAST_2.id();
 
     @Value("${org.orcid.scheduler.autospam.enabled:false}")
     private boolean AUTOSPAM_ENABLED;
@@ -217,24 +217,35 @@ public class AutoLockSpamRecords {
     }
 
     private ArrayList<String> getAllSpamIDs(boolean fromS3) throws IOException {
-        Reader reader;
         if (fromS3) {
-            try {
-                AmazonS3 s3 = AmazonS3ClientBuilder.standard()
-                        .withRegion(Regions.US_EAST_2)
-                        .build();
-
-                S3Object response = s3.getObject(new GetObjectRequest(SPAM_BUCKET, ORCID_S3_SPAM_FILE));
-                byte[] byteArray = IOUtils.toByteArray(response.getObjectContent());
-                reader = new InputStreamReader(new ByteArrayInputStream(byteArray));
-            } catch (Exception e) {
+            try (S3Client s3 = createS3Client();
+                    ResponseInputStream<GetObjectResponse> response = s3.getObject(GetObjectRequest.builder()
+                            .bucket(SPAM_BUCKET)
+                            .key(ORCID_S3_SPAM_FILE)
+                            .build());
+                    Reader reader = new InputStreamReader(response)) {
+                return readSpamIDs(reader);
+            } catch (RuntimeException e) {
                 LOG.error("Error processing spam ids from Amazon S3", e);
                 throw e;
             }
         } else {
-            reader = new FileReader(ORCID_SPAM_FILE);
+            try (Reader reader = new FileReader(ORCID_SPAM_FILE)) {
+                return readSpamIDs(reader);
+            }
         }
+    }
 
+    protected S3Client createS3Client() {
+        return S3Client.builder()
+                .region(Region.of(awsRegion == null || awsRegion.isBlank() ? Region.US_EAST_2.id() : awsRegion))
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .crossRegionAccessEnabled(true)
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
+                .build();
+    }
+
+    private ArrayList<String> readSpamIDs(Reader reader) throws IOException {
         Iterator<Map<String, String>> iterator = new CsvMapper().readerFor(Map.class)
                 .with(CsvSchema.emptySchema().withHeader().withColumnSeparator(',').withoutQuoteChar()).readValues(reader);
         ArrayList<String> spamList = new ArrayList<String>();
