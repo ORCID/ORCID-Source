@@ -1,3 +1,9 @@
+## v3.27.6 - 2026-12-21
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.5...v3.27.6)
+
+- [#7817](https://github.com/ORCID/ORCID-Source/pull/7817): PD-15262 Migrate AWS SDK for Java v1 to v2
+
 ## v3.27.5 - 2026-12-18
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.4...v3.27.5)
