@@ -131,7 +131,10 @@ public enum Features implements Feature {
     USE_TURNSTILE_REGISTRATION,
 
     @Label("Disable UI search")
-    DISABLE_UI_SEARCH;
+    DISABLE_UI_SEARCH,
+
+    @Label("Cookie consent - use CookieYes instead of OneTrust")
+    COOKIE_YES_CONSENT;
 
     public boolean isActive() {
         return FeatureContext.getFeatureManager().isActive(this);
