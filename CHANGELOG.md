@@ -1,3 +1,9 @@
+## v3.27.9 - 2026-12-22
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.8...v3.27.9)
+
+- [#7835](https://github.com/ORCID/ORCID-Source/pull/7835): Allow orcid ids separated by spaces
+
 ## v3.27.8 - 2026-12-22
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.7...v3.27.8)
