@@ -1,3 +1,7 @@
+## v3.26.17 - 2026-12-22
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.9...v3.26.17)
+
 ## v3.26.16 - 2026-12-15
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.26.15...v3.26.16)
