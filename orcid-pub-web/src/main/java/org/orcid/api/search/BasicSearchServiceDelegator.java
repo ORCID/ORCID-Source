@@ -16,6 +16,7 @@ import org.orcid.jaxb.model.v3.release.groupid.GroupIdRecord;
 import org.orcid.jaxb.model.v3.release.record.*;
 import org.orcid.jaxb.model.v3.release.search.Search;
 import org.orcid.jaxb.model.v3.release.search.expanded.ExpandedSearch;
+import org.orcid.utils.OrcidStringUtils;
 import org.orcid.utils.solr.entities.SolrConstants;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,8 @@ public class BasicSearchServiceDelegator {
      */
     private static final Pattern BASIC_SEARCH_TERM_PATTERN = Pattern.compile("^[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N} '.\\-]*$");
 
+    private static final String ORCID_SEARCH_PREFIX = SolrConstants.ORCID + ":";
+
     @Value("${org.orcid.papi.basicSearch.qf:given-and-family-names^50.0 family-name^10.0 given-names^10.0 credit-name^10.0 other-names^5.0 biography^1.0}")
     private String basicSearchQf;
 
@@ -71,6 +74,7 @@ public class BasicSearchServiceDelegator {
             return new ExpandedSearch();
         }
         String term = validateBasicSearchTerm(searchTerm);
+        boolean isOrcidSearch = term.startsWith(ORCID_SEARCH_PREFIX);
         int validStart = validateBasicSearchStart(start);
         int validRows = rows != null ? Integer.parseInt(rows) : basicSearchRows;
         if(validRows > basicSearchRowsMax) {
@@ -80,10 +84,13 @@ public class BasicSearchServiceDelegator {
         Map<String, List<String>> solrParams = new HashMap<>();
         solrParams.put("q", List.of(escapeBasicSearchTerm(term)));
         solrParams.put("defType", List.of("edismax"));
-        solrParams.put("qf", List.of(basicSearchQf));
-        solrParams.put("pf", List.of(basicSearchPf));
-        solrParams.put("bq", List.of(basicSearchBq));
-        solrParams.put("mm", List.of(basicSearchMm));
+        // ORCID iD searches rely only on the q param
+        if (!isOrcidSearch) {
+            solrParams.put("qf", List.of(basicSearchQf));
+            solrParams.put("pf", List.of(basicSearchPf));
+            solrParams.put("bq", List.of(basicSearchBq));
+            solrParams.put("mm", List.of(basicSearchMm));
+        }
         solrParams.put("start", List.of(String.valueOf(validStart)));
         solrParams.put("rows", List.of(String.valueOf(validRows)));
         solrParams.put("fl", SolrConstants.BASIC_SEARCH_ALLOWED_FIELDS);
@@ -105,6 +112,12 @@ public class BasicSearchServiceDelegator {
         String term = searchTerm.trim().replaceAll("\\s+", " ");
         if (term.isEmpty() || term.length() > basicSearchMaxTermLength) {
             throw new OrcidBadRequestException("Search term must be between 1 and " + basicSearchMaxTermLength + " characters");
+        }
+        if (term.startsWith(ORCID_SEARCH_PREFIX)) {
+            if (!OrcidStringUtils.isValidOrcid(term.substring(ORCID_SEARCH_PREFIX.length()))) {
+                throw new OrcidBadRequestException("Search term contains an invalid ORCID iD");
+            }
+            return term;
         }
         // Whitelist: letters (any language), combining marks, digits, spaces, apostrophes, periods and single hyphens
         if (!BASIC_SEARCH_TERM_PATTERN.matcher(term).matches() || term.contains("--")) {
