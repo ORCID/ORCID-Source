@@ -335,6 +335,49 @@ public class BasicSearchServiceDelegatorTest {
     }
 
     // ---------------------------------------------------------------------
+    // ORCID iD search
+    // ---------------------------------------------------------------------
+
+    @Test
+    public void searchByQuery_orcidTerm_onlySetsQ() throws Exception {
+        delegator.searchByQuery("orcid:0000-0002-1825-009X", "0", "10");
+        Map<String, List<String>> params = captureParams();
+        assertEquals(5, params.size());
+        assertEquals(List.of("orcid:0000\\-0002\\-1825\\-009X"), params.get("q"));
+        assertEquals(List.of("edismax"), params.get("defType"));
+        assertNull(params.get("qf"));
+        assertNull(params.get("pf"));
+        assertNull(params.get("bq"));
+        assertNull(params.get("mm"));
+        assertEquals(List.of("0"), params.get("start"));
+        assertEquals(List.of("10"), params.get("rows"));
+        assertEquals(SolrConstants.BASIC_SEARCH_ALLOWED_FIELDS, params.get("fl"));
+    }
+
+    @Test
+    public void searchByQuery_orcidTerm_isTrimmed() throws Exception {
+        delegator.searchByQuery("  orcid:0000-0002-1825-0097  ", "0", "10");
+        assertEquals(List.of("orcid:0000\\-0002\\-1825\\-0097"), captureParams().get("q"));
+    }
+
+    @Test
+    public void searchByQuery_invalidOrcidTerm_rejected() {
+        String[] payloads = { "orcid:", "orcid:0000-0002-1825", "orcid:0000-0002-1825-00977", "orcid:https://orcid.org/0000-0002-1825-0097",
+                "orcid:0000-0002-1825-0097 OR *:*", "orcid:*", "orcid:*:*", "orcid:<script>alert(1)</script>", "orcid:0000-0002-1825-009x",
+                "orcid: 0000-0002-1825-0097", "orcid:John" };
+        for (String term : payloads) {
+            assertBadRequest(term, "0", "10", "Search term contains an invalid ORCID iD");
+        }
+    }
+
+    @Test
+    public void searchByQuery_otherFieldPrefixes_rejected() {
+        assertInvalidCharacters("ORCID:0000-0002-1825-0097");
+        assertInvalidCharacters("family-name:Smith");
+        assertInvalidCharacters("John orcid:0000-0002-1825-0097");
+    }
+
+    // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
 
