@@ -361,6 +361,50 @@ public class BasicSearchServiceDelegatorTest {
     }
 
     @Test
+    public void searchByQuery_orcidTermWithSpaces_normalizedToHyphens() throws Exception {
+        delegator.searchByQuery("orcid:0000 0002 5196 1587", "0", "10");
+        Map<String, List<String>> params = captureParams();
+        assertEquals(List.of("orcid:0000\\-0002\\-5196\\-1587"), params.get("q"));
+        assertNull(params.get("qf"));
+        assertNull(params.get("pf"));
+        assertNull(params.get("bq"));
+        assertNull(params.get("mm"));
+    }
+
+    @Test
+    public void searchByQuery_orcidTermWithHyphens_accepted() throws Exception {
+        delegator.searchByQuery("orcid:0000-0002-5196-1587", "0", "10");
+        assertEquals(List.of("orcid:0000\\-0002\\-5196\\-1587"), captureParams().get("q"));
+    }
+
+    @Test
+    public void searchByQuery_orcidTermWithMixedSeparators_accepted() throws Exception {
+        delegator.searchByQuery("orcid:0000 0002-5196 1587", "0", "10");
+        assertEquals(List.of("orcid:0000\\-0002\\-5196\\-1587"), captureParams().get("q"));
+    }
+
+    @Test
+    public void searchByQuery_orcidTermWithRepeatedWhitespace_collapsed() throws Exception {
+        delegator.searchByQuery("  orcid:0000  0002\t5196\n 1587  ", "0", "10");
+        assertEquals(List.of("orcid:0000\\-0002\\-5196\\-1587"), captureParams().get("q"));
+    }
+
+    @Test
+    public void searchByQuery_orcidTermWithSpacesAndChecksumX_accepted() throws Exception {
+        delegator.searchByQuery("orcid:0000 0002 1825 009X", "0", "10");
+        assertEquals(List.of("orcid:0000\\-0002\\-1825\\-009X"), captureParams().get("q"));
+    }
+
+    @Test
+    public void searchByQuery_invalidOrcidTermWithSpaces_rejected() {
+        String[] payloads = { "orcid:0000 0002 5196", "orcid:0000 0002 5196 15877", "orcid:00000002 5196 1587", "orcid:0000 0002 5196 1587 John",
+                "orcid:0000 - 0002-5196-1587", "orcid:0000 0002 5196 1587 OR *:*" };
+        for (String term : payloads) {
+            assertBadRequest(term, "0", "10", "Search term contains an invalid ORCID iD");
+        }
+    }
+
+    @Test
     public void searchByQuery_invalidOrcidTerm_rejected() {
         String[] payloads = { "orcid:", "orcid:0000-0002-1825", "orcid:0000-0002-1825-00977", "orcid:https://orcid.org/0000-0002-1825-0097",
                 "orcid:0000-0002-1825-0097 OR *:*", "orcid:*", "orcid:*:*", "orcid:<script>alert(1)</script>", "orcid:0000-0002-1825-009x",

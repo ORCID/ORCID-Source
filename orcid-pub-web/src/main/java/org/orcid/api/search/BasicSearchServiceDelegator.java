@@ -114,10 +114,12 @@ public class BasicSearchServiceDelegator {
             throw new OrcidBadRequestException("Search term must be between 1 and " + basicSearchMaxTermLength + " characters");
         }
         if (term.startsWith(ORCID_SEARCH_PREFIX)) {
-            if (!OrcidStringUtils.isValidOrcid(term.substring(ORCID_SEARCH_PREFIX.length()))) {
+            // ORCID iD groups may be separated by hyphens or spaces; normalize to the hyphenated form stored in Solr
+            String orcid = term.substring(ORCID_SEARCH_PREFIX.length()).replace(' ', '-');
+            if (!OrcidStringUtils.isValidOrcid(orcid)) {
                 throw new OrcidBadRequestException("Search term contains an invalid ORCID iD");
             }
-            return term;
+            return ORCID_SEARCH_PREFIX + orcid;
         }
         // Whitelist: letters (any language), combining marks, digits, spaces, apostrophes, periods and single hyphens
         if (!BASIC_SEARCH_TERM_PATTERN.matcher(term).matches() || term.contains("--")) {
