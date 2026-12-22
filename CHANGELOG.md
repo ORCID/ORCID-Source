@@ -1,3 +1,9 @@
+## v3.27.8 - 2026-12-22
+
+[Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.7...v3.27.8)
+
+- [#7834](https://github.com/ORCID/ORCID-Source/pull/7834): Enable orcid search in the basic search endpoint
+
 ## v3.27.7 - 2026-12-21
 
 [Full Changelog](https://github.com/ORCID/ORCID-Source/compare/v3.27.6...v3.27.7)
