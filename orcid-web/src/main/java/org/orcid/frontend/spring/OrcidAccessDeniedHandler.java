@@ -29,37 +29,32 @@ public class OrcidAccessDeniedHandler extends AccessDeniedHandlerImpl {
         if (accessDeniedException != null) {
             if (CsrfException.class.isAssignableFrom(accessDeniedException.getClass())) {
                 String path = request.getRequestURL().toString();
-                if (path.endsWith("/userStatus.json")) {
-                    response.setStatus(HttpServletResponse.SC_RESET_CONTENT);
-                    response.getWriter().println("{\"loggedIn\":false}");
-                } else {
-                    String sessionId = RequestContextHolder.currentRequestAttributes().getSessionId();
-                    String headerToken = request.getHeader("x-xsrf-token");
-                    String cookieToken = getCookieValue(request, "XSRF-TOKEN");
-                    String authCookieToken = getCookieValue(request, "AUTH-XSRF-TOKEN");
-                    String jsessionId = getCookieValue(request, "JSESSIONID");
-                    LOGGER.error("Path: {} Session: {} Message: {}", new Object[] { path, sessionId, accessDeniedException.getMessage() });
-                    LOGGER.warn(
-                            "CSRF diagnostics path={} method={} session={} origin={} referer={} x-xsrf-token={} cookie-xsrf={} cookie-auth-xsrf={}",
-                            path,
-                            request.getMethod(),
-                            sessionId,
-                            request.getHeader("Origin"),
-                            request.getHeader("Referer"),
-                            maskToken(headerToken),
-                            maskToken(cookieToken),
-                            maskToken(authCookieToken)
-                    );
-                            response.setHeader("X-ORCID-CSRF-DEBUG", "access-denied-handler");
-                    response.setHeader("X-ORCID-CSRF-HDR-PRESENT", String.valueOf(headerToken != null && !headerToken.isBlank()));
-                    response.setHeader("X-ORCID-CSRF-COOKIE-PRESENT", String.valueOf(cookieToken != null && !cookieToken.isBlank()));
-                    response.setHeader("X-ORCID-CSRF-HDR-COOKIE-MATCH", String.valueOf(headerToken != null && headerToken.equals(cookieToken)));
-                    response.setHeader("X-ORCID-JSESSIONID-PRESENT", String.valueOf(jsessionId != null && !jsessionId.isBlank()));
-                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    response.getWriter().println("<html><head><title>Oops an error happened!</title></head>");
-                    response.getWriter().println("<body>403</body>");
-                    response.getWriter().println("</html>");
-                }
+                String sessionId = RequestContextHolder.currentRequestAttributes().getSessionId();
+                String headerToken = request.getHeader("x-xsrf-token");
+                String cookieToken = getCookieValue(request, "XSRF-TOKEN");
+                String authCookieToken = getCookieValue(request, "AUTH-XSRF-TOKEN");
+                String jsessionId = getCookieValue(request, "JSESSIONID");
+                LOGGER.error("Path: {} Session: {} Message: {}", new Object[] { path, sessionId, accessDeniedException.getMessage() });
+                LOGGER.warn(
+                        "CSRF diagnostics path={} method={} session={} origin={} referer={} x-xsrf-token={} cookie-xsrf={} cookie-auth-xsrf={}",
+                        path,
+                        request.getMethod(),
+                        sessionId,
+                        request.getHeader("Origin"),
+                        request.getHeader("Referer"),
+                        maskToken(headerToken),
+                        maskToken(cookieToken),
+                        maskToken(authCookieToken)
+                );
+                response.setHeader("X-ORCID-CSRF-DEBUG", "access-denied-handler");
+                response.setHeader("X-ORCID-CSRF-HDR-PRESENT", String.valueOf(headerToken != null && !headerToken.isBlank()));
+                response.setHeader("X-ORCID-CSRF-COOKIE-PRESENT", String.valueOf(cookieToken != null && !cookieToken.isBlank()));
+                response.setHeader("X-ORCID-CSRF-HDR-COOKIE-MATCH", String.valueOf(headerToken != null && headerToken.equals(cookieToken)));
+                response.setHeader("X-ORCID-JSESSIONID-PRESENT", String.valueOf(jsessionId != null && !jsessionId.isBlank()));
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.getWriter().println("<html><head><title>Oops an error happened!</title></head>");
+                response.getWriter().println("<body>403</body>");
+                response.getWriter().println("</html>");
                 return;
             }
         }
