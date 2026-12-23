@@ -144,7 +144,6 @@
 	
 	<filter-mapping>
 		<filter-name>jsonpCallbackFilterWeb</filter-name>
-		<url-pattern>/userStatus.json</url-pattern>
 		<url-pattern>/public/*</url-pattern>		
 	</filter-mapping>
 

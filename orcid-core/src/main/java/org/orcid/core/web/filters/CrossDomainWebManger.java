@@ -19,7 +19,7 @@ public class CrossDomainWebManger {
 
     private static final String LOCALHOST = "localhost";
 
-    Pattern p = Pattern.compile("^/userStatus\\.json|^/lang\\.json|^/oauth/userinfo|^/oauth/jwks|^/\\.well-known/openid-configuration");
+    Pattern p = Pattern.compile("^/lang\\.json|^/oauth/userinfo|^/oauth/jwks|^/\\.well-known/openid-configuration");
     
     @Value("${org.orcid.security.cors.allowed_domains:localhost}")
     private String allowedDomains;

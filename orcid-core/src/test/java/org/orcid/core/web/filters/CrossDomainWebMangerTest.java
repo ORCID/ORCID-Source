@@ -28,9 +28,9 @@ public class CrossDomainWebMangerTest {
     String [] allowedDomains = {"http://localhost", "https://localhost"};
     String [] forbiddenDomains = {"http://.orcid.org", "http://www.otherorcid.org", "http://www.myorcid.org", "http://www.testorcid.org", "http://qa.testorcid.org", "https://.orcid.org", "https://www.otherorcid.org", "https://www.myorcid.org", "https://www.testorcid.org", "https://qa.testorcid.org"};
     
-    String [] allowedPaths = {"/lang.json","/userStatus.json","/oauth/userinfo","/oauth/jwks","/.well-known/openid-configuration"};
+    String [] allowedPaths = {"/lang.json","/oauth/userinfo","/oauth/jwks","/.well-known/openid-configuration"};
     String [] forbiddenPaths = {"/oauth","/whatever/oauth","/whatever/oauth/","/whatever/oauth/other",
-            "/whatever/userStatus.json","/userstatus.json","/userStatus.json/","/userStatus.json/whatever",
+            "/userStatus.json","/whatever/userStatus.json","/userstatus.json","/userStatus.json/","/userStatus.json/whatever",
             "/userStatus.jsonwhatever/test","/userStatus.json/whatever","/userStatus.jsonwhatever","/userStatus.jsonwhatever/test"};
     
     @Test

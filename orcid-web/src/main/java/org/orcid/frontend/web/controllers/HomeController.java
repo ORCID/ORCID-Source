@@ -8,9 +8,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 import jakarta.annotation.Resource;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
@@ -31,7 +29,6 @@ import org.orcid.core.utils.UTF8Control;
 import org.orcid.jaxb.model.common.AvailableLocales;
 import org.orcid.persistence.jpa.entities.ProfileEntity;
 import org.orcid.pojo.PublicRecordPersonDetails;
-import org.orcid.pojo.UserStatus;
 import org.orcid.pojo.ajaxForm.PojoUtil;
 import org.orcid.utils.OrcidStringUtils;
 import org.slf4j.Logger;
@@ -39,7 +36,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,8 +52,6 @@ public class HomeController extends BaseController {
     private static final Logger LOGGER = LoggerFactory.getLogger(HomeController.class);
     
     private static final Locale DEFAULT_LOCALE = Locale.US;
-    
-    private static final String SESSION_COOKIE_NAME = "SESSION";
 
     @Value("${org.orcid.core.aboutUri:http://about.orcid.org}")
     private String aboutUri;
@@ -133,51 +127,6 @@ public class HomeController extends BaseController {
 
     }
     
-    @RequestMapping(value = "/userStatus.json")
-    @Produces(value = { MediaType.APPLICATION_JSON })
-    public @ResponseBody
-    Object getUserStatusJson(HttpServletRequest request, HttpServletResponse response, @RequestParam(value = "logUserOut", required = false) Boolean logUserOut) {
-
-        String orcid = getCurrentUserOrcid();
-        
-        if(!Boolean.TRUE.equals(logUserOut)) {
-            request.setAttribute("skipAccessLog", true);
-            request.setAttribute("isUserStatus", true);
-        }
-        
-        if (logUserOut != null && logUserOut.booleanValue()) {
-            removeSessionIdCookie(request, response);
-            SecurityContextHolder.clearContext();
-            if(request.getSession(false) != null) {
-                request.getSession().invalidate();
-            }
-
-            logoutCurrentUser(request, response);
-
-            UserStatus us = new UserStatus();
-            us.setLoggedIn(false);
-            return us;
-        } else {
-            UserStatus us = new UserStatus();
-            us.setLoggedIn((orcid != null));
-            return us;
-        }
-    }
-
-    private void removeSessionIdCookie(HttpServletRequest request, HttpServletResponse response) {
-        Cookie[] cookies = request.getCookies();
-        // Delete cookie and token associated with that cookie
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (SESSION_COOKIE_NAME.equals(cookie.getName())) {
-                    cookie.setValue(StringUtils.EMPTY);
-                    cookie.setMaxAge(0);
-                    response.addCookie(cookie);
-                }
-            }
-        }
-    }
-
     @RequestMapping(value = "/userInfo.json", method = RequestMethod.GET)
     public @ResponseBody Map<String, String> getUserInfo(HttpServletRequest request) {
         Map<String, String> info = new HashMap<String, String>();        
