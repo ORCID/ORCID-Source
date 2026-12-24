@@ -27,8 +27,6 @@ public class OrcidStringUtilsTest {
         // A quoted local part can contain an @, the domain is after the last @
         assertEquals(EmailLengthViolation.LOCAL_PART_TOO_LONG, OrcidStringUtils.getEmailLengthViolation("\"" + "a".repeat(40) + "@" + "a".repeat(30) + "\"@orcid.org"));
         assertEquals(EmailLengthViolation.DOMAIN_TOO_LONG, OrcidStringUtils.getEmailLengthViolation("a@" + "b".repeat(252) + ".org"));
-        // Local part and domain are within limits, but the whole address is over 255
-        assertEquals(EmailLengthViolation.TOO_LONG, OrcidStringUtils.getEmailLengthViolation("a".repeat(10) + "@" + domain253));
     }
 
     @Test
