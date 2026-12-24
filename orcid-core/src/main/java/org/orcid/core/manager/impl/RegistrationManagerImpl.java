@@ -40,6 +40,7 @@ import org.orcid.pojo.ajaxForm.AffiliationForm;
 import org.orcid.pojo.ajaxForm.PojoUtil;
 import org.orcid.pojo.ajaxForm.Registration;
 import org.orcid.pojo.ajaxForm.Text;
+import org.orcid.utils.OrcidStringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.TransactionStatus;
@@ -269,6 +270,7 @@ public class RegistrationManagerImpl implements RegistrationManager {
         Map<String, String> emailKeys = emailManager.getEmailKeys(registration.getEmail().getValue());
         String email = emailKeys.get(EmailManager.FILTERED_EMAIL);
         String hash = emailKeys.get(EmailManager.HASH);
+        OrcidStringUtils.validateEmailLength(email);
         
         primaryEmailEntity.setEmail(email);
         primaryEmailEntity.setId(hash);
@@ -287,6 +289,7 @@ public class RegistrationManagerImpl implements RegistrationManager {
                 Map<String, String> aEmailKeys = emailManager.getEmailKeys(emailAdditional.getValue());
                 String aEmail = aEmailKeys.get(EmailManager.FILTERED_EMAIL);
                 String aHash = aEmailKeys.get(EmailManager.HASH);
+                OrcidStringUtils.validateEmailLength(aEmail);
                 
                 EmailEntity emailAdditionalEntity = new EmailEntity();
                 emailAdditionalEntity.setEmail(aEmail);

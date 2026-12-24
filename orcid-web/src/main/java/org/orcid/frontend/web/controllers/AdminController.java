@@ -624,6 +624,8 @@ public class AdminController extends BaseController {
             profileDetails.getErrors().add(getMessage("admin.errors.deprecated_account"));
         } else if (!validateEmailAddress(email)) {
             profileDetails.getErrors().add(getMessage("admin.error_invalid_email_addres"));
+        } else if (getEmailLengthErrorMessage(email) != null) {
+            profileDetails.getErrors().add(getEmailLengthErrorMessage(email));
         } else if (emailManager.emailExists(email)) {
             if (emailMatchesUser(orcid, email)) {
                 profileDetails.getErrors().add(getMessage("admin.error_this_user_already_has_this_email"));

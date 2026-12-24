@@ -26,6 +26,7 @@ import org.orcid.persistence.jpa.entities.IndexingStatus;
 import org.orcid.persistence.jpa.entities.ProfileEntity;
 import org.orcid.persistence.jpa.entities.SourceEntity;
 import org.orcid.pojo.ajaxForm.PojoUtil;
+import org.orcid.utils.OrcidStringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -168,6 +169,7 @@ public class EmailManagerImpl extends EmailManagerReadOnlyImpl implements EmailM
         String sourceId = sourceEntity.getSourceProfile() == null ? null : sourceEntity.getSourceProfile().getId();
         String clientSourceId = sourceEntity.getSourceClient() == null ? null : sourceEntity.getSourceClient().getId();        
         Map<String, String> emailKeys = getEmailKeys(email.getEmail());
+        OrcidStringUtils.validateEmailLength(emailKeys.get(FILTERED_EMAIL));
         
         Email currentPrimaryEmail = null;
         try {
@@ -236,6 +238,7 @@ public class EmailManagerImpl extends EmailManagerReadOnlyImpl implements EmailM
         Map<String, String> keys = new HashMap<String, String>();
         EmailEntity originalEntity = emailDao.findByEmail(original); 
         Map<String, String> emailKeys = getEmailKeys(edited);        
+        OrcidStringUtils.validateEmailLength(emailKeys.get(FILTERED_EMAIL));
         EmailEntity updatedEntity = new EmailEntity();
         updatedEntity.setSourceId(orcid);
         updatedEntity.setEmail(emailKeys.get(FILTERED_EMAIL));
@@ -302,6 +305,7 @@ public class EmailManagerImpl extends EmailManagerReadOnlyImpl implements EmailM
         EmailEntity entity = emailDao.find(emailKeys.get(HASH));
         // If email doesn't exists, create it
         if(entity == null) {
+            OrcidStringUtils.validateEmailLength(emailKeys.get(FILTERED_EMAIL));
             emailDao.addEmail(orcid, emailKeys.get(FILTERED_EMAIL), emailKeys.get(HASH), visibility.name(), orcid, null);
             return true;
         } else {

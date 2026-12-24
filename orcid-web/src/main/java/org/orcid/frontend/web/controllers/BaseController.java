@@ -74,6 +74,7 @@ import org.orcid.pojo.ajaxForm.Text;
 import org.orcid.pojo.ajaxForm.Visibility;
 import org.orcid.pojo.ajaxForm.VisibilityForm;
 import org.orcid.utils.OrcidStringUtils;
+import org.orcid.utils.OrcidStringUtils.EmailLengthViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -249,6 +250,12 @@ public class BaseController {
                 String[] args = { email };
                 bindingResult.addError(new FieldError("email", "email", email, false, codes, args, "Not vaild"));
                 return;
+            } else if (OrcidStringUtils.getEmailLengthViolation(email) != null) {
+                EmailLengthViolation violation = OrcidStringUtils.getEmailLengthViolation(email);
+                String[] codes = { getEmailLengthErrorCode(violation) };
+                Object[] args = { violation.getMaxLength() };
+                bindingResult.addError(new FieldError("email", "email", email, false, codes, args, violation.getDescription()));
+                return;
             } else if (disposableEmailsService.isDisposableEmail(email)) {
                 bindingResult.addError(new FieldError("email", "email", email, false, null, null, "disposable_email"));
                 return;
@@ -306,6 +313,31 @@ public class BaseController {
         	return OrcidStringUtils.isEmailValid(email);
         }
         return false;
+    }
+
+    /**
+     * Validates the email address against the RFC 3696 length limits.
+     * 
+     * @return a descriptive error message if a limit is exceeded, null
+     *         otherwise
+     */
+    protected String getEmailLengthErrorMessage(String email) {
+        EmailLengthViolation violation = OrcidStringUtils.getEmailLengthViolation(email);
+        if (violation == null) {
+            return null;
+        }
+        return getMessage(getEmailLengthErrorCode(violation), violation.getMaxLength());
+    }
+
+    private String getEmailLengthErrorCode(EmailLengthViolation violation) {
+        switch (violation) {
+        case LOCAL_PART_TOO_LONG:
+            return "Email.personalInfoForm.email.localPartTooLong";
+        case DOMAIN_TOO_LONG:
+            return "Email.personalInfoForm.email.domainTooLong";
+        default:
+            return "Email.personalInfoForm.email.tooLong";
+        }
     }
 
     protected String createResendClaimUrl(String email, HttpServletRequest request) {
@@ -791,6 +823,8 @@ public class BaseController {
         // Validate the email address is ok        
         if(!validateEmailAddress(emailAddressAdditional)) {
             email.getErrors().add(getMessage("Email.personalInfoForm.email", emailAddressAdditional));
+        } else if (getEmailLengthErrorMessage(emailAddressAdditional) != null) {
+            email.getErrors().add(getEmailLengthErrorMessage(emailAddressAdditional));
         } else if (disposableEmailsService.isDisposableEmail(emailAddressAdditional)) {
             email.getErrors().add("disposable_email");
         } else if(emailAddressAdditional.equalsIgnoreCase(reg.getEmail().getValue())){

@@ -1251,6 +1251,29 @@ public class ManageProfileControllerTest {
     }
 
     @Test
+    public void testAddEmailRejectsLocalPartLongerThan64() {
+        when(mockOrcidSecurityManager.isPasswordConfirmationRequired()).thenReturn(false);
+        AddEmail email = new AddEmail();
+        email.setValue("a".repeat(65) + "@orcid.org");
+        org.orcid.pojo.ajaxForm.Email result = controller.addEmails(new MockHttpServletRequest(), email);
+        assertTrue(result.getErrors().contains("Email.personalInfoForm.email.localPartTooLong"));
+        verify(mockEmailManager, Mockito.never()).addEmail(anyString(), any());
+
+        AddEmail ok = new AddEmail();
+        ok.setValue("a".repeat(64) + "@orcid.org");
+        assertTrue(controller.validatEmail(new MockHttpServletRequest(), ok).getErrors().isEmpty());
+    }
+
+    @Test
+    public void testValidateEmailRejectsDomainLongerThan255() {
+        String domain = ("b".repeat(60) + ".").repeat(4) + "b".repeat(12) + ".org";
+        assertEquals(260, domain.length());
+        AddEmail email = new AddEmail();
+        email.setValue("a@" + domain);
+        assertTrue(controller.validatEmail(new MockHttpServletRequest(), email).getErrors().contains("Email.personalInfoForm.email.domainTooLong"));
+    }
+
+    @Test
     public void testSetEmailsDuplicateDoesNotDeleteExistingEmails() {
         String existing = USER_ORCID + "_1@test.orcid.org";
         when(mockOrcidSecurityManager.isPasswordConfirmationRequired()).thenReturn(false);

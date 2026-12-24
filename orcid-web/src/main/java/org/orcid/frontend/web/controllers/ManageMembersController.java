@@ -290,6 +290,8 @@ public class ManageMembersController extends BaseController {
             setError(group.getEmail(), "NotBlank.group.email");
         } else if (!validateEmailAddress(group.getEmail().getValue())) {
             setError(group.getEmail(), "group.email.invalid_email");
+        } else if (getEmailLengthErrorMessage(group.getEmail().getValue()) != null) {
+            group.getEmail().getErrors().add(getEmailLengthErrorMessage(group.getEmail().getValue()));
         } else if (PojoUtil.isEmpty(group.getGroupOrcid())) {
             if (emailManager.emailExists(group.getEmail().getValue()))
                 setError(group.getEmail(), "group.email.already_used");
