@@ -1251,6 +1251,44 @@ public class ManageProfileControllerTest {
     }
 
     @Test
+    public void testAddEmailRejectsLocalPartLongerThan64() {
+        when(mockOrcidSecurityManager.isPasswordConfirmationRequired()).thenReturn(false);
+        AddEmail email = new AddEmail();
+        email.setValue("a".repeat(65) + "@orcid.org");
+        org.orcid.pojo.ajaxForm.Email result = controller.addEmails(new MockHttpServletRequest(), email);
+        assertTrue(result.getErrors().contains("Email.personalInfoForm.email.localPartTooLong"));
+        verify(mockEmailManager, Mockito.never()).addEmail(anyString(), any());
+
+        AddEmail ok = new AddEmail();
+        ok.setValue("a".repeat(64) + "@orcid.org");
+        assertTrue(controller.validatEmail(new MockHttpServletRequest(), ok).getErrors().isEmpty());
+    }
+
+    @Test
+    public void testValidateEmailRejectsDomainLongerThan255() {
+        String domain = ("b".repeat(60) + ".").repeat(4) + "b".repeat(12) + ".org";
+        assertEquals(260, domain.length());
+        AddEmail email = new AddEmail();
+        email.setValue("a@" + domain);
+        assertTrue(controller.validatEmail(new MockHttpServletRequest(), email).getErrors().contains("Email.personalInfoForm.email.domainTooLong"));
+    }
+
+    @Test
+    public void testEditEmailRejectsEmailLongerThan255() {
+        SecurityContextHolder.getContext().setAuthentication(getAuthentication(USER_ORCID));
+        when(mockEmailManager.findOrcidIdByEmail(eq("old@orcid.org"))).thenReturn(USER_ORCID);
+        String domain = ("b".repeat(60) + ".").repeat(3) + "b".repeat(60) + ".org";
+        org.orcid.pojo.ajaxForm.EditEmail email = new org.orcid.pojo.ajaxForm.EditEmail();
+        email.setEdited("a".repeat(10) + "@" + domain);
+        email.setOriginal("old@orcid.org");
+
+        org.orcid.pojo.ajaxForm.EditEmail result = controller.editEmail(new MockHttpServletRequest(), email);
+
+        assertTrue(result.getErrors().contains("Email.personalInfoForm.email.tooLong"));
+        verify(mockEmailManager, Mockito.never()).editEmail(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
     public void testSetEmailsDuplicateDoesNotDeleteExistingEmails() {
         String existing = USER_ORCID + "_1@test.orcid.org";
         when(mockOrcidSecurityManager.isPasswordConfirmationRequired()).thenReturn(false);

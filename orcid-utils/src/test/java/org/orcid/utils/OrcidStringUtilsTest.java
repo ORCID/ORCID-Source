@@ -1,12 +1,46 @@
 package org.orcid.utils;
 
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
+import org.orcid.utils.OrcidStringUtils.EmailLengthViolation;
 
 public class OrcidStringUtilsTest {
+
+    @Test
+    public void testGetEmailLengthViolation() {
+        String domain253 = ("b".repeat(62) + ".").repeat(3) + "b".repeat(61) + ".or";
+        assertEquals(253, domain253.length());
+
+        assertNull(OrcidStringUtils.getEmailLengthViolation(null));
+        assertNull(OrcidStringUtils.getEmailLengthViolation("no-at-sign"));
+        assertNull(OrcidStringUtils.getEmailLengthViolation("test@orcid.org"));
+        assertNull(OrcidStringUtils.getEmailLengthViolation("a".repeat(64) + "@orcid.org"));
+        assertNull(OrcidStringUtils.getEmailLengthViolation("a@" + domain253));
+
+        assertEquals(EmailLengthViolation.LOCAL_PART_TOO_LONG, OrcidStringUtils.getEmailLengthViolation("a".repeat(65) + "@orcid.org"));
+        // A quoted local part can contain an @, the domain is after the last @
+        assertEquals(EmailLengthViolation.LOCAL_PART_TOO_LONG, OrcidStringUtils.getEmailLengthViolation("\"" + "a".repeat(40) + "@" + "a".repeat(30) + "\"@orcid.org"));
+        assertEquals(EmailLengthViolation.DOMAIN_TOO_LONG, OrcidStringUtils.getEmailLengthViolation("a@" + "b".repeat(252) + ".org"));
+        // Local part and domain are within limits, but the whole address is over 255
+        assertEquals(EmailLengthViolation.TOO_LONG, OrcidStringUtils.getEmailLengthViolation("a".repeat(10) + "@" + domain253));
+    }
+
+    @Test
+    public void testValidateEmailLength() {
+        OrcidStringUtils.validateEmailLength("test@orcid.org");
+        try {
+            OrcidStringUtils.validateEmailLength("a".repeat(65) + "@orcid.org");
+            fail();
+        } catch (IllegalArgumentException e) {
+            assertEquals("The part of the email address before the @ cannot be longer than 64 characters", e.getMessage());
+        }
+    }
 
  // --- Tests for containsDomain ---
     @Test

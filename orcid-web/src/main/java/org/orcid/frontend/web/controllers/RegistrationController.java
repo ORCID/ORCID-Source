@@ -449,6 +449,12 @@ public class RegistrationController extends BaseController {
             return reg;
         }
 
+        String emailLengthError = getEmailLengthErrorMessage(emailAddress);
+        if (emailLengthError != null) {
+            reg.getEmail().getErrors().add(emailLengthError);
+            return reg;
+        }
+
         if (disposableEmailsService.isDisposableEmail(emailAddress)) {
             reg.getEmail().getErrors().add("disposable_email");
             return reg;

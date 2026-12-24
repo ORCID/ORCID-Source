@@ -182,6 +182,73 @@ public class OrcidStringUtils {
 
         return emailPattern.matcher(email).matches();
     }
+
+    // Email length limits, see RFC 3696 (https://www.rfc-editor.org/info/rfc3696)
+    public static final int MAX_EMAIL_LOCAL_PART_LENGTH = 64;
+    public static final int MAX_EMAIL_DOMAIN_LENGTH = 255;
+    public static final int MAX_EMAIL_LENGTH = 320;
+
+    public enum EmailLengthViolation {
+        LOCAL_PART_TOO_LONG(MAX_EMAIL_LOCAL_PART_LENGTH, "The part of the email address before the @ cannot be longer than " + MAX_EMAIL_LOCAL_PART_LENGTH + " characters"),
+        DOMAIN_TOO_LONG(MAX_EMAIL_DOMAIN_LENGTH, "The domain must be no more than " + MAX_EMAIL_DOMAIN_LENGTH + " characters"),
+        TOO_LONG(MAX_EMAIL_LENGTH, "The email address cannot be longer than " + MAX_EMAIL_LENGTH + " characters");
+
+        private final int maxLength;
+        private final String description;
+
+        EmailLengthViolation(int maxLength, String description) {
+            this.maxLength = maxLength;
+            this.description = description;
+        }
+
+        public int getMaxLength() {
+            return maxLength;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+    }
+
+    /**
+     * Checks the email address against the RFC 3696 length limits.
+     * 
+     * @return the first violated rule, or null if the email address is within
+     *         the limits or has no @
+     */
+    public static EmailLengthViolation getEmailLengthViolation(String email) {
+        if (email == null) {
+            return null;
+        }
+        // Use the last @ since a quoted local part might contain an @
+        int at = email.lastIndexOf('@');
+        if (at < 0) {
+            return null;
+        }
+        String localPart = email.substring(0, at);
+        String domain = email.substring(at + 1);
+        if (localPart.codePointCount(0, localPart.length()) > MAX_EMAIL_LOCAL_PART_LENGTH) {
+            return EmailLengthViolation.LOCAL_PART_TOO_LONG;
+        }
+        if (domain.codePointCount(0, domain.length()) > MAX_EMAIL_DOMAIN_LENGTH) {
+            return EmailLengthViolation.DOMAIN_TOO_LONG;
+        }
+        if (email.codePointCount(0, email.length()) > MAX_EMAIL_LENGTH) {
+            return EmailLengthViolation.TOO_LONG;
+        }
+        return null;
+    }
+
+    /**
+     * @throws IllegalArgumentException
+     *             if the email address exceeds the RFC 3696 length limits
+     */
+    public static void validateEmailLength(String email) {
+        EmailLengthViolation violation = getEmailLengthViolation(email);
+        if (violation != null) {
+            throw new IllegalArgumentException(violation.getDescription());
+        }
+    }
     
     
     public static boolean containsDomain(String string) {

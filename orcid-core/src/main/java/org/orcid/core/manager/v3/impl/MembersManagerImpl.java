@@ -108,6 +108,7 @@ public class MembersManagerImpl implements MembersManager {
         if (emailManager.emailExists(member.getEmail().getValue())) {
             throw new IllegalArgumentException("Email already exists");
         }
+        OrcidStringUtils.validateEmailLength(emailManager.getEmailKeys(member.getEmail().getValue()).get(EmailManager.FILTERED_EMAIL));
 
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
             protected void doInTransactionWithoutResult(TransactionStatus status) {
@@ -216,6 +217,7 @@ public class MembersManagerImpl implements MembersManager {
                     if (emailManager.emailExists(newEmail)) {
                         throw new IllegalArgumentException("Email already exists");
                     }
+                    OrcidStringUtils.validateEmailLength(newEmail);
                     // Create new primary email 
                     EmailEntity newPrimaryEmail = new EmailEntity();
                     newPrimaryEmail.setOrcid(memberId);
